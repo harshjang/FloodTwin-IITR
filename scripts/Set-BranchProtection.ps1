@@ -12,7 +12,10 @@ if ($LASTEXITCODE -ne 0) { throw "GitHub CLI is not authenticated." }
 $CurrentUser = gh api user --jq .login
 if ($LASTEXITCODE -ne 0 -or $CurrentUser -ne $Owner) { throw "Authenticate as repository owner '$Owner' before changing branch protection." }
 $Protection = @{
-    required_status_checks = $null
+    required_status_checks = @{
+        strict = $true
+        contexts = @("Validate initial proposal PR")
+    }
     enforce_admins = $true
     required_pull_request_reviews = @{
         dismiss_stale_reviews = $true

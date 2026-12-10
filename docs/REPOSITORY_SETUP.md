@@ -57,7 +57,7 @@ The script checks that the authenticated GitHub user is `harshjang`, refuses to 
 - Linear history required
 - Administrators are also subject to the rule
 - Force pushes and branch deletion disabled
-- No required CI status check is configured yet because the project has no validated CI pipeline
+- The required GitHub Actions check `Validate initial proposal PR` must pass before merging. It enforces README-only changes for PRs titled `[Initial Proposal]` targeting `main`, and passes without that restriction for other PRs. This governance check is not a substitute for application tests or scientific model validation.
 - Mentor-created personal branches receive the same PR / approval rules through `New-ContributorBranch.ps1`
 
 ## Verification
