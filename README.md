@@ -62,3 +62,9 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 ## Ownership and licensing
 
 The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+
+
+<!-- TEMPORARY WORKFLOW TEST: this section exists only on the smoke-test branch and must not be merged. -->
+## Temporary initial proposal policy test
+
+This temporary section validates that an initial proposal pull request can contain only README.md. It is not project scope or an approved implementation proposal.
