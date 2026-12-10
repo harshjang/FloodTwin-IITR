@@ -1,9 +1,38 @@
-# Repository bootstrap status
+# Live repository status
 
-This archive is a local scaffold, not a live GitHub repository. The remote repository is created only after running `scripts/Initialize-FloodTwinIITR.ps1` from this folder with GitHub CLI authenticated as `harshjang`. The script refuses to overwrite an existing repository.
+**Canonical repository:** https://github.com/harshjang/FloodTwin-IITR  
+**Owner:** `harshjang`  
+**Visibility:** Public  
+**Created:** 10 December 2026  
+**Default branch:** `main`
 
-The bootstrap is configured to create `harshjang/FloodTwin-IITR` as a **public** repository, push the scaffold, enable issues and public forking, apply the selected merge settings, and protect `main`. It then verifies the remote settings.
+## Verified remote state
 
-No remote repository, collaborator invitation, or branch-protection rule has been created from this chat. The GitHub connector available in the current session does not expose repository-creation or branch-protection mutation.
+- The initial 35-file governance and project scaffold has been committed and pushed.
+- GitHub reports the `main` branch as **protected**.
+- Issues are enabled; Projects and Wiki are disabled.
+- Squash merging is enabled; merge commits and rebase merging are disabled.
+- Automatic deletion of merged head branches is enabled.
+- The initial commit author uses GitHub's noreply email address.
+- The maintainer personal branch `harshjang` has been created from `main`. It is currently **not protected**.
 
-Before running the bootstrap, confirm that all material in the folder is approved for public release. The scaffold contains no project datasets or credentials and intentionally has no open-source licence. Public visibility does not grant permission to reuse or redistribute code.
+The connected GitHub integration can confirm that `main` reports as protected, but cannot read the full branch-protection configuration. Run `.scripts\Verify-RepositorySettings.ps1` in PowerShell to verify required approvals, CODEOWNERS review, conversation resolution, linear history, and force-push / deletion restrictions.
+
+## Contributor onboarding status
+
+- [x] Public canonical repository created.
+- [x] Initial scaffold pushed.
+- [x] `main` protection enabled.
+- [x] Maintainer branch `harshjang` created.
+- [ ] First real contributor README-only proposal PR reviewed.
+- [ ] First contributor's personal branch provisioned and protected.
+- [ ] Feature PR against a contributor personal branch completed.
+- [ ] Project brief, study area, datasets, methods, and validation plan approved.
+
+## Important distinction
+
+This repository currently contains the **governance scaffold**, not a validated flood-modelling application. No study-area-specific dataset, model, prediction, or official flood warning is included. The project scope and implementation choices must be confirmed against the approved project brief before development is treated as final.
+
+## Public-repository safeguards
+
+Do not commit credentials, API keys, private user information, restricted / licensed datasets, or sensitive infrastructure details. Confirm redistribution rights before publishing data, maps, screenshots, or generated outputs. No open-source licence has been selected yet; public visibility alone does not grant reuse rights.
