@@ -16,7 +16,7 @@
 - The initial commit author uses GitHub's noreply email address.
 - The maintainer personal branch `harshjang` has been created from `main`. It is currently **not protected**.
 
-The connected GitHub integration can confirm that `main` reports as protected, but cannot read the full branch-protection configuration. Run `.\scripts\Verify-RepositorySettings.ps1` in PowerShell to verify required approvals, CODEOWNERS review, conversation resolution, linear history, and force-push / deletion restrictions.
+The connected GitHub integration can confirm that `main` reports as protected, but cannot read the full branch-protection configuration. At last inspection, required status checks were not yet enforced. After the updated protection script is merged and run, use `.\\scripts\\Verify-RepositorySettings.ps1` in PowerShell to verify the `Validate initial proposal PR` status check, required approvals, CODEOWNERS review, conversation resolution, linear history, and force-push / deletion restrictions.
 
 ## Contributor onboarding status
 
