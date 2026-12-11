@@ -62,3 +62,24 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 ## Ownership and licensing
 
 The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+
+---
+
+## Contributor Implementation Proposal — `@bps-glory910`
+
+### 1. Proposed Scope
+- **Target Campus Zone:** Kasturba Bhawan corridor, IIT Roorkee (`lat: 29.8657 to 29.8694`, `lon: 77.8974 to 77.9019`).
+- **Core Deliverable:** A lightweight, browser-based 3D Digital Twin built with Three.js that extrudes local building footprints and road networks, simulates rainfall-driven surface water accumulation across low-lying stretches, and lets users toggle drainage interventions (permeable pavement, storm drains, retention bioswales) under a simulated budget constraint.
+
+### 2. Data & Assumptions
+- **Spatial Inputs:** OpenStreetMap building polygons (`way["building"]`, `relation["building"]`) and road/footway networks (`way["highway"]`) exported via Overpass Turbo in WGS84 (`EPSG:4326`), converted to a local meter-scale Cartesian grid centered on Kasturba Bhawan.
+- **Terrain & Hydrology Assumptions:** Because high-resolution LiDAR DEMs are unavailable publicly for the campus interior, the initial prototype models relative micro-topography (elevated building pads, crowned road centerlines, and low-lying roadside depressions) alongside a simplified grid-based surface runoff accumulation model rather than full 2D Saint-Venant shallow-water equations.
+
+### 3. Validation Approach
+- **Geospatial Alignment:** Cross-check extracted building footprints, courtyard cutouts, and road alignments against satellite imagery of the Kasturba Bhawan zone to verify scale and coordinate projection accuracy.
+- **Hydrological Sanity & Mass-Balance Checks:** Test zero-rain, moderate-rain, and extreme-monsoon scenarios to confirm water accumulates monotonically in low-elevation sinks, conserves volume across grid cells, and shows measurable reductions in peak water depth and flooded road percentage when drainage upgrades are enabled.
+
+### 4. Known Limitations
+- **Synthetic/Relative Elevation Relief:** Without survey-grade campus elevation data, flood depths represent relative waterlogging risk zones rather than calibrated absolute water levels.
+- **Subsurface Drainage Abstraction:** Existing underground stormwater pipes and culvert capacities are not mapped in OpenStreetMap and are represented only through parameterized drainage sinks.
+- **Single-Zone Scope:** Initial modeling is scoped to the Kasturba Bhawan corridor and does not account for upstream runoff inflows from neighboring campus sectors.
