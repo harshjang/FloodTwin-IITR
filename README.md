@@ -1,23 +1,64 @@
-# FloodTwin IITR — Implementation Proposal
+# FloodTwin IITR
 
-## 1. Problem Statement
-During heavy monsoon rainfall, low-lying stretches and intersections across the IIT Roorkee campus (such as the Main Road / MAC / Bhawan corridors) experience recurring waterlogging that disrupts pedestrian and cycle movement. Existing static maps do not let planners or students interactively visualize where runoff accumulates or test how targeted drainage interventions mitigate flooding.
+**A collaborative flood-risk and flood-impact digital-twin project.**
 
-## 2. Intended Approach
-Build a lightweight, interactive browser-based 3D Digital Twin of a flood-prone IIT Roorkee campus zone:
-- **3D Campus Reconstruction:** Extract real building footprints, road networks, and land-use polygons for a focused IITR zone and extrude them into a 3D scene with relative elevation differences (raised roads vs. low-lying depressions).
-- **Dynamic Runoff & Waterlogging Simulation:** Implement a grid-based surface water accumulation model controlled by an interactive **Rainfall Intensity** slider (Light to Heavy Monsoon), visually highlighting inundated road segments by depth.
-- **Drainage Intervention Sandbox:** Provide toggleable mitigation options (e.g., additional storm drains, permeable pavement, retention bioswales) constrained by a simulated budget so users can compare before-and-after flooded area metrics.
+FloodTwin IITR is the working repository for the team's flood-twin research and development. It is intended to bring together trusted geospatial and hydro-meteorological inputs, terrain and drainage information, hydrological / hydraulic analysis, flood-extent products, and an interpretable spatial interface for exploring flood scenarios and potential impacts.
 
-## 3. Data & Tools Needed
-- **Spatial Data:** [OpenStreetMap](https://www.openstreetmap.org/) and [Overpass Turbo](https://overpass-turbo.eu/) (GeoJSON exports of IITR building footprints, roads, and drainage features) plus open DEM/elevation data for relative terrain relief.
-- **3D & Web Stack:** JavaScript/React with **Three.js** (or WebGL) for 3D rendering, orbit/pan/zoom camera controls, and an interactive HUD dashboard.
-- **Deployment:** GitHub Pages or Vercel for live browser access.
+> **Scope note:** This repository begins as a governed project scaffold. The exact study area, authoritative datasets, modelling choices, validation approach, deployment target, and final deliverables must be confirmed in the approved project brief before implementation decisions are treated as final.
 
-## 4. Validation Plan
-- **Spatial Alignment Check:** Cross-verify exported GeoJSON footprints and road widths against satellite imagery of the selected IITR zone to ensure accurate scale and CRS alignment.
-- **Hydrological Sanity Testing:** Verify mass conservation and flow direction across low-elevation sinks under zero-rain, moderate-rain, and extreme-monsoon scenarios, ensuring drainage upgrades measurably reduce peak water depth and flooded surface percentage.
+## Project principles
 
-## 5. Expected Output
-- A deployed, interactive 3D web visualization of the selected IITR campus zone with real-time rainfall controls, toggleable drainage upgrades, and live metrics (**Flooded Area %** and **Budget Used**).
-- Clean, documented source code and a short walkthrough demo demonstrating baseline flooding vs. post-intervention results.
+- **Evidence first:** document source, date, licence, resolution, coordinate reference system, processing history, and limitations for every dataset.
+- **Reproducibility:** prefer documented scripts and repeatable processing over undocumented manual edits.
+- **Separation of concerns:** keep the user interface, services, geospatial processing, hydrology, and flood-modelling workflows independently understandable.
+- **Validation:** distinguish observed data, modelled outputs, assumptions, and illustrative visualisations.
+- **Responsible communication:** do not present a scenario or model output as an official warning or guaranteed prediction.
+- **Protected collaboration:** contributors work through forks / feature branches and reviewed pull requests; `main` is the protected project baseline.
+
+## Repository layout
+
+```text
+.github/             Pull-request guidance, issue templates, CODEOWNERS
+backend/             API and service layer (implementation to be selected)
+docs/                Project brief, architecture, data, methods and decisions
+frontend/            User-facing application (implementation to be selected)
+hydrology/           Catchment, rainfall-runoff and hydrological workflows
+geospatial/          CRS, terrain, drainage, raster/vector and spatial workflows
+flood-modelling/     Inundation modelling, scenarios and model validation
+data/               Dataset manifests and local-only data folders
+tests/               Unit, integration and validation tests
+scripts/             Repository bootstrap and mentor utilities
+```
+
+Large, licensed, confidential, or source-restricted datasets must not be committed to Git. Follow [`data/README.md`](data/README.md).
+
+## Getting started
+
+1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making changes.
+2. Read [`docs/project-overview.md`](docs/project-overview.md) and [`docs/architecture.md`](docs/architecture.md).
+3. This is a public repository: anyone can inspect and fork it. Contributors do not need write access to submit pull requests. Keep write permissions limited to trusted maintainers.
+4. Use the bootstrap script in `scripts/` only when creating the new remote repository from this scaffold. See [`docs/REPOSITORY_SETUP.md`](docs/REPOSITORY_SETUP.md).
+
+## Current status
+
+- [x] Initial repository governance and folder structure drafted
+- [x] Contribution and review workflow documented
+- [x] Windows bootstrap and protection-verification scripts prepared
+- [ ] Canonical project brief reviewed and approved
+- [ ] Study area, datasets, CRS and validation plan documented
+- [ ] Technical stack and interfaces selected
+- [ ] First end-to-end validated workflow implemented
+
+## Important documents
+
+- [Contribution workflow](CONTRIBUTING.md)
+- [Mentor playbook](docs/mentor-playbook.md)
+- [Repository setup and protection](docs/REPOSITORY_SETUP.md)
+- [Project overview](docs/project-overview.md)
+- [Architecture](docs/architecture.md)
+- [Data governance](data/README.md)
+- [Security policy](SECURITY.md)
+
+## Ownership and licensing
+
+The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
