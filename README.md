@@ -62,3 +62,23 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 ## Ownership and licensing
 
 The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+
+
+## Initial Implementation Proposal (`jash1-01`)
+
+### Problem Addressed
+Establishing a clean, reproducible baseline workflow within the FloodTwin IITR scaffold so input datasets and modelling outputs follow project governance and validation standards.
+
+### Intended Approach
+- Start with modular, documented scripts aligned with the repository layout (`geospatial/`, `hydrology/`, or `flood-modelling/`).
+- Enforce provenance metadata (source, CRS, units, resolution, and assumptions) and keep modelled outputs distinct from observed data.
+
+### Data / Tools Needed
+- **Data:** Publicly available sample datasets stored locally under `data/` (never committed to Git).
+- **Tools:** Python 3.11+, `numpy`, `scipy`, `geopandas`, `rasterio`, and `pytest`.
+
+### Validation Plan
+- Verify logic with deterministic unit tests in `tests/` using lightweight synthetic inputs before scaling to real study-area data.
+
+### Expected Output
+- Documented module scripts, automated unit tests, and standardized output artifacts ready for mentor review.
