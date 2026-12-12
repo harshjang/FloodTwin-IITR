@@ -49,6 +49,40 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 - [ ] Technical stack and interfaces selected
 - [ ] First end-to-end validated workflow implemented
 
+## Initial proposal — 3D campus flood digital twin
+
+**Question for review.** Monsoon waterlogging can interrupt campus travel. For one IIT Roorkee road segment and its adjoining buildings and lawns, where might rainwater collect, and which drainage improvements could reduce flooded area within a fixed simulated budget?
+
+### Select one zone
+
+Screen a short stretch of Main Road alongside alternatives near MAC or a Bhawan. Ask the mentor to confirm waterlogging evidence from dated, shareable observations. Prefer a site with continuous map coverage, usable ground elevations and a boundary that captures local runoff paths. Agree on one boundary and document any flows it excludes before modelling. These are candidates only.
+
+### Build the scene from traceable inputs
+
+- Query OpenStreetMap via Overpass for building footprints, roads and mapped lawns. Check gaps against approved campus mapping. Display [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), follow ODbL obligations and retain other providers' required credits.
+- Use the [dataset manifest](data/manifests/dataset-template.yml) to record custodian, URL, version, acquisition and access dates, licence, coverage, resolution, CRS, vertical datum, units, missing values, transformations and limitations. Keep raw, large, restricted and sensitive inputs out of Git. Publish only cleared derivatives.
+- Use repeatable offline GDAL scripts to check geometry, clip layers and project WGS 84 GeoJSON into local metres (proposed UTM zone 44N, EPSG:32644). Align elevations to one grid and subtract a shared origin for rendering. Preserve the inverse transform.
+- Prefer approved ground surveys or a fine-resolution terrain model. Check whether it resolves depressions and raised roads. If only coarse elevation is available, label any added relief as illustrative and test its influence. Extrude footprints using documented heights or clearly marked defaults. Drape roads and lawns over the terrain.
+
+### Compare drainage options
+
+Use React and Vite for controls and a static build, with Three.js for terrain, buildings and orbit, pan and zoom. Keep heavy processing offline. Run a small, separately tested JavaScript grid model in a web worker so camera controls remain responsive.
+
+At each time step, convert uniform rainfall (mm/h) to water volume over each exposed cell. Subtract infiltration and drainage up to available water, then move a bounded share downslope to neighbours with lower water surfaces (ground elevation plus depth). Track storage, losses and boundary discharge. Document assumptions for roof runoff, outlets, infiltration and transfer rates. This simplified surface model omits pipe hydraulics and cannot provide operational forecasts.
+
+Let users vary rainfall from light to heavy monsoon, set duration and toggle extra storm drains or permeable pavement. Drains increase local removal capacity and pavement increases infiltration. Assign illustrative costs per drain and per square metre, show spending against the cap and block over-budget combinations. Compare each option with the same storm and terrain without upgrades.
+
+Highlight affected roads and colour cells by simulated depth. Show the percentage of modelled outdoor area above a visible depth threshold at the same elapsed time in both runs. Label sourced features, assumed parameters, illustrative geometry and simulated results separately.
+
+### Four-week plan and checks
+
+1. **Week 1** — Confirm scope, permissions and methods with the mentor, record decisions, acquire inputs and check the initial layout against reference landmarks.
+2. **Week 2** — Build the 3D scene and verify scale, terrain alignment and camera controls.
+3. **Week 3** — Implement rainfall and upgrades. Test dry conditions, pooling in a synthetic basin, water balance, non-negative depths, budget limits and repeatable comparisons.
+4. **Week 4** — Finish the dashboard and test browser performance and sensitivity to grid size, terrain and assumed capacities. Compare simulated extent with independent dated observations if matching storm inputs exist. Otherwise report field accuracy as unknown.
+
+Subject to mentor approval of the stack, data rights, assumptions and hosting, deliver a GitHub Pages demo link, reproducible setup and methods, test results with limitations, and a two-minute video comparing drainage options.
+
 ## Important documents
 
 - [Contribution workflow](CONTRIBUTING.md)
