@@ -1,64 +1,63 @@
-# FloodTwin IITR
+# FloodTwin IITR — End-to-End Implementation Proposal
 
-**A collaborative flood-risk and flood-impact digital-twin project.**
+## 1. Problem Statement & Objective
+Flood-risk decision-making often suffers from disconnected workflows where terrain preprocessing, hydrological runoff estimation, inundation mapping, and spatial visualization exist in isolated tools. 
 
-FloodTwin IITR is the working repository for the team's flood-twin research and development. It is intended to bring together trusted geospatial and hydro-meteorological inputs, terrain and drainage information, hydrological / hydraulic analysis, flood-extent products, and an interpretable spatial interface for exploring flood scenarios and potential impacts.
+This proposal outlines an end-to-end, reproducible **Flood-Risk & Flood-Impact Digital Twin prototype** aligned with FloodTwin IITR governance principles. The system will ingest open hydro-meteorological and terrain datasets, simulate rainfall-runoff and inundation scenarios, quantify exposed infrastructure, and present results through an interpretable web spatial interface—clearly distinguishing observed baselines from simulated scenarios.
 
-> **Scope note:** This repository begins as a governed project scaffold. The exact study area, authoritative datasets, modelling choices, validation approach, deployment target, and final deliverables must be confirmed in the approved project brief before implementation decisions are treated as final.
+---
 
-## Project principles
+## 2. Candidate Study Area & Open Datasets
+*(Note: Final study area and authoritative datasets will be confirmed against the approved project brief prior to production runs.)*
 
-- **Evidence first:** document source, date, licence, resolution, coordinate reference system, processing history, and limitations for every dataset.
-- **Reproducibility:** prefer documented scripts and repeatable processing over undocumented manual edits.
-- **Separation of concerns:** keep the user interface, services, geospatial processing, hydrology, and flood-modelling workflows independently understandable.
-- **Validation:** distinguish observed data, modelled outputs, assumptions, and illustrative visualisations.
-- **Responsible communication:** do not present a scenario or model output as an official warning or guaranteed prediction.
-- **Protected collaboration:** contributors work through forks / feature branches and reviewed pull requests; `main` is the protected project baseline.
+* **Candidate Benchmark Basin:** Solani / Upper Ganga sub-basin (Roorkee–Haridwar corridor) or an approved open-benchmark catchment with clear elevation gradients and drainage networks.
+* **Terrain & Hydrography (`geospatial/`):** Copernicus GLO-30 DEM (30m), HydroSHEDS / OpenStreetMap drainage networks.
+* **Hydro-Meteorological Forcing (`hydrology/`):** Historical daily/sub-daily rainfall records (CHIRPS / ERA5-Land) and synthetic design-storm scenarios (e.g., 10-yr, 25-yr, 50-yr, 100-yr return periods).
+* **Exposure & Impact Layers (`data/`):** OpenStreetMap road networks, buildings, and land-use/land-cover (ESA WorldCover) for impact overlay.
+* **Data Governance:** No raw, large, or restricted datasets will be committed to Git. All inputs will be tracked via metadata manifests (`data/`) documenting source, retrieval date, license, spatial resolution, CRS, and known limitations.
 
-## Repository layout
+---
 
-```text
-.github/             Pull-request guidance, issue templates, CODEOWNERS
-backend/             API and service layer (implementation to be selected)
-docs/                Project brief, architecture, data, methods and decisions
-frontend/            User-facing application (implementation to be selected)
-hydrology/           Catchment, rainfall-runoff and hydrological workflows
-geospatial/          CRS, terrain, drainage, raster/vector and spatial workflows
-flood-modelling/     Inundation modelling, scenarios and model validation
-data/               Dataset manifests and local-only data folders
-tests/               Unit, integration and validation tests
-scripts/             Repository bootstrap and mentor utilities
-```
+## 3. Proposed Architecture & Technical Stack
 
-Large, licensed, confidential, or source-restricted datasets must not be committed to Git. Follow [`data/README.md`](data/README.md).
+| Module | Directory | Technical Approach & Tools |
+| :--- | :--- | :--- |
+| **Geospatial Pipeline** | `geospatial/` | Automated DEM pit-filling, D8 flow direction/accumulation, watershed delineation, and CRS standardization (`EPSG:4326` / local UTM) using `Rasterio`, `GeoPandas`, `PyProj`, and `WhiteboxTools`. |
+| **Hydrological Model** | `hydrology/` | Event-based rainfall-runoff modeling using the **SCS Curve Number (SCS-CN)** method coupled with a **Synthetic Unit Hydrograph** (`NumPy`, `SciPy`, `Pandas`) to estimate peak discharge ($Q_p$) and runoff volume across rainfall scenarios. |
+| **Flood Inundation & Impact** | `flood-modelling/` | **Height Above Nearest Drainage (HAND)** terrain-indexed inundation modeling paired with stage-discharge rating curves to generate flood-depth rasters and flood-extent polygons, cross-checked with a **Random Forest** flood-susceptibility baseline (`scikit-learn`). |
+| **Service & API Layer** | `backend/` | RESTful API built with **FastAPI** serving scenario metadata, GeoJSON flood extents, depth statistics, and exposure impact summaries (affected road length and built-up area). |
+| **Interactive Spatial UI** | `frontend/` | Web dashboard using **React (Vite) + MapLibre GL JS** featuring 3D terrain visualization, rainfall/return-period scenario selectors, layer opacity controls, and explicit simulation disclaimers. |
+| **Verification & Testing** | `tests/` | Automated `pytest` suite verifying CRS consistency, mass/water-balance sanity checks, schema validation, and API endpoint responses. |
 
-## Getting started
+---
 
-1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making changes.
-2. Read [`docs/project-overview.md`](docs/project-overview.md) and [`docs/architecture.md`](docs/architecture.md).
-3. This is a public repository: anyone can inspect and fork it. Contributors do not need write access to submit pull requests. Keep write permissions limited to trusted maintainers.
-4. Use the bootstrap script in `scripts/` only when creating the new remote repository from this scaffold. See [`docs/REPOSITORY_SETUP.md`](docs/REPOSITORY_SETUP.md).
+## 4. 20-Day Phased Implementation Plan
 
-## Current status
+* **Phase 1 — Foundation & Geospatial Pipeline (Days 1–5):**
+  * Configure dataset manifests in `data/` and document data provenance in `docs/`.
+  * Build reproducible DEM conditioning, watershed delineation, and HAND raster generation scripts in `geospatial/`.
+* **Phase 2 — Hydrology & Flood Modelling Engine (Days 6–11):**
+  * Implement SCS-CN rainfall-runoff scripts in `hydrology/` for baseline and synthetic storm scenarios.
+  * Implement flood-depth mapping, vector extent extraction, and infrastructure exposure intersection in `flood-modelling/`.
+  * Write unit and physical sanity tests in `tests/`.
+* **Phase 3 — Backend API & Spatial Frontend (Days 12–17):**
+  * Build FastAPI endpoints in `backend/` to serve scenario outputs and impact metrics.
+  * Build interactive map visualization in `frontend/` with scenario comparison, legend clarity (observed vs. modeled), and responsible-communication banners.
+* **Phase 4 — Validation, Documentation & Hardening (Days 18–20):**
+  * Validate modeled flood extents against historical flood inventory / satellite water masks (e.g., Sentinel-1 NDWI/SAR benchmark) and document uncertainty/limitations in `docs/`.
+  * Finalize end-to-end reproducibility scripts and test coverage.
 
-- [x] Initial repository governance and folder structure drafted
-- [x] Contribution and review workflow documented
-- [x] Windows bootstrap and protection-verification scripts prepared
-- [ ] Canonical project brief reviewed and approved
-- [ ] Study area, datasets, CRS and validation plan documented
-- [ ] Technical stack and interfaces selected
-- [ ] First end-to-end validated workflow implemented
+---
 
-## Important documents
+## 5. Validation Plan & Scientific Integrity
+1. **Spatial & Physical Checks:** Automated verification of raster alignment, CRS consistency, and non-negative runoff/depth mass balance.
+2. **Historical Benchmarking:** Compare simulated flood extents against documented historical flood footprints (e.g., India Flood Inventory / Sentinel-1 derived inundation masks) using **IoU (Intersection over Union)** and **F1-score**.
+3. **Responsible Communication:** All UI views and API responses will explicitly label outputs as *research scenario simulations* and state that they do not constitute official flood warnings or forecasts.
 
-- [Contribution workflow](CONTRIBUTING.md)
-- [Mentor playbook](docs/mentor-playbook.md)
-- [Repository setup and protection](docs/REPOSITORY_SETUP.md)
-- [Project overview](docs/project-overview.md)
-- [Architecture](docs/architecture.md)
-- [Data governance](data/README.md)
-- [Security policy](SECURITY.md)
+---
 
-## Ownership and licensing
-
-The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+## 6. Expected Deliverables
+* Reproducible Python pipelines for geospatial preprocessing, hydrological runoff, and HAND-based inundation modeling.
+* Documented data manifests and validation report in `docs/`.
+* FastAPI backend service + interactive web GIS frontend for exploring flood scenarios and infrastructure impact.
+* Automated `pytest` test suite covering data, model logic, and API contracts.
