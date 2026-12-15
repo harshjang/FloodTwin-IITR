@@ -66,32 +66,33 @@ The repository is public, but no open-source licence is included. Public visibil
 
 ---
 
+---
+
 ## Contributor Proposal — Shivang (`@shivangy16`)
 
 ### 1. Wider Architecture Context & Scoped First Deliverable
-FloodTwin IITR spans six core workstreams (`geospatial/`, `hydrology/`, `flood-modelling/`, `backend/`, `frontend/`, and `tests/`). Rather than implementing the entire end-to-end platform in one step, my **first implementation deliverable** focuses strictly on **Phase 1: Reproducible Geospatial & Terrain Preprocessing (`geospatial/`)**. 
+FloodTwin IITR spans six core workstreams (`geospatial/`, `hydrology/`, `flood-modelling/`, `backend/`, `frontend/`, and `tests/`). Rather than implementing the entire end-to-end platform in one step, my **first implementation deliverable** focuses strictly on **Phase 1: Reproducible Geospatial & Terrain Preprocessing (`geospatial/`)**.
 
-This foundational workstream ingests raw elevation and vector boundary inputs, enforces CRS and unit consistency, resolves topographic sinks, and produces hydrologically conditioned terrain rasters that downstream `hydrology/` and `flood-modelling/` modules require.
+This foundational workstream ingests elevation inputs, enforces CRS and unit consistency, resolves topographic sinks, and produces hydrologically conditioned terrain rasters that downstream `hydrology/` and `flood-modelling/` modules require.
 
 ---
 
 ### 2. First Deliverable Specification (`geospatial/` Pipeline)
 
-* **Study-Area Coverage *(Provisional — pending approved project brief)*:**
-  * Initial test catchment: Roorkee / Solani River sub-basin (Uttarakhand, India) or the canonical study boundary specified in the approved FloodTwin IITR brief.
-* **Proposed CRS & Units *(Provisional — to be locked against project brief)*:**
-  * Projected Coordinate Reference System: **WGS 84 / UTM Zone 44N (`EPSG:32644`)** for planar area and distance calculations.
-  * Spatial & Vertical Units: Horizontal resolution in **meters ($\text{m}$)**; elevation and flow-accumulation depths in **meters ($\text{m}$)**; slope in **degrees ($^\circ$)** and **dimensionless ratio ($\text{m/m}$)**.
+* **Study-Area Coverage *(No real study area selected yet)*:**
+  * No real catchment or basin boundary is assumed or claimed as approved. Initial development and verification will run exclusively on **synthetic terrain grids** until the official FloodTwin IITR project brief fixes the canonical study boundary and approved datasets.
+* **Proposed CRS & Units *(Provisional — checked dynamically, never silently hardcoded)*:**
+  * Provisional Projected Coordinate Reference System: **WGS 84 / UTM Zone 43N (`EPSG:32643`)** (appropriate for longitudes west of $78^\circ\text{E}$, such as the Roorkee region at $\approx 77.9^\circ\text{E}$), explicitly validated against the actual study-boundary extent and project CRS decision rather than silently hardcoded.
+  * Spatial & Vertical Units: Horizontal cell resolution in **meters ($\text{m}$)**; elevation and depression-fill depths in **meters ($\text{m}$)**; slope in **degrees ($^\circ$)** and **dimensionless ratio ($\text{m/m}$)**.
 * **Inputs & Data Sources (Provenance & License):**
-  * **Digital Elevation Model (DEM):** Open-access SRTM 30 m or Copernicus GLO-30 DEM (GeoTIFF) — *Public domain / Copernicus open license; raw files excluded from Git and fetched via documented download script with checksum verification.*
-  * **Basin / Administrative Boundary:** Open-access hydro-basin polygons (e.g., HydroSHEDS / OpenStreetMap) — *Open database license (ODbL / CC-BY).*
-  * **Synthetic Benchmark DEM:** Programmatically generated NumPy/Rasterio terrain raster with known elevation gradients and artificial pits for deterministic unit testing.
+  * **Synthetic Benchmark DEMs (Primary for Phase 1):** Programmatically generated NumPy/Rasterio terrain grids with known elevation gradients and artificial pits for deterministic testing.
+  * **Future Observed DEM & Boundary Inputs *(Pending brief approval)*:** Once the study area is fixed, open-access DEMs (e.g., Copernicus GLO-30 / SRTM 30 m, open license) and approved basin vectors will be fetched via documented download scripts with checksum verification—never committed to Git.
 * **Processing Steps:**
-  1. **Validation & Reprojection:** Verify input raster/vector integrity, clip to the study boundary, and reproject to the target metric CRS (`EPSG:32644`) using bilinear resampling for continuous elevation.
-  2. **Depression Filling & Breach Conditioning:** Remove spurious single-cell pits and flat artifacts using `WhiteboxTools` (`breach_depressions_least_cost` / `fill_depressions`).
-  3. **Hydro-Terrain Derivative Extraction:** Compute D8 flow direction, D8 flow accumulation, and terrain slope rasters.
-  4. **Metadata Manifest Generation:** Emit a JSON provenance manifest recording input hashes, CRS, resolution, bounding box, and processing parameters.
-* **Expected Outputs (Saved locally under ignored output paths, never committed):**
+  1. **Validation & Reprojection:** Verify input raster CRS/units against the configured project CRS (`EPSG:32643` provisional candidate), check bounding-box extent compatibility, and reproject geographic inputs using bilinear resampling.
+  2. **Depression Filling & Breach Conditioning:** Remove spurious single-cell pits and flat artifacts using `WhiteboxTools` (`fill_depressions` / `breach_depressions_least_cost`).
+  3. **Hydro-Terrain Derivative Extraction:** Compute D8 flow direction (`d8_pointer`), D8 flow accumulation (`d8_flow_accumulation`), and terrain slope rasters.
+  4. **Metadata Manifest Generation:** Emit a JSON provenance manifest recording input hashes, validated CRS, resolution, bounding box, and tool parameters.
+* **Expected Outputs (Saved locally under `.gitignore`-excluded paths, never committed):**
   * `dem_conditioned.tif` — Hydrologically conditioned elevation raster ($\text{m}$).
   * `flow_direction.tif` & `flow_accumulation.tif` — D8 routing rasters.
   * `slope.tif` — Terrain slope raster ($\text{m/m}$).
@@ -103,18 +104,18 @@ This foundational workstream ingests raw elevation and vector boundary inputs, e
 
 ### 3. Deterministic Validation Plan (`tests/test_geospatial.py`)
 
-To distinguish **synthetic data** (programmatically generated grids with exact mathematical ground truth), **observed data** (satellite-derived DEMs and surveyed gauges), and **modeled data** (conditioned DEMs and simulated flow paths), validation will include three deterministic unit tests:
+To distinguish **synthetic data** (programmatically generated grids with exact mathematical ground truth), **observed data** (satellite-derived DEMs once approved), and **modeled data** (conditioned DEMs and simulated flow paths), validation will include three deterministic unit tests:
 
-1. **Test Case 1 — Synthetic Inclined Plane (Slope & Flow Direction Verification):**
-   * **Input (Synthetic):** A $10 \times 10$ grid ($10\text{ m}$ cell size, `EPSG:32644`) sloping uniformly from $100\text{ m}$ (North) to $91\text{ m}$ (South) with zero east-west gradient.
-   * **Expected Result:** Computed slope equals exactly $0.10\text{ m/m}$ across all interior cells; D8 flow direction points uniformly South; flow accumulation increases linearly by $+1$ cell per row from North ($1$) to South ($10$).
+1. **Test Case 1 — Synthetic Inclined Plane (Slope & D8 Flow Routing Verification):**
+   * **Input (Synthetic):** A $10 \times 10$ grid ($10\text{ m}$ cell size, `EPSG:32643`) sloping uniformly from $100\text{ m}$ (North) to $91\text{ m}$ (South) with zero east-west gradient and explicit outer-border NoData/edge handling.
+   * **Expected Result:** Interior cells yield a uniform slope of $0.10\text{ m/m}$; D8 flow pointers orient consistently South; D8 flow accumulation increases monotonically from North to South along interior columns in accordance with the configured `WhiteboxTools` accumulation output type and boundary convention.
 2. **Test Case 2 — Synthetic Artificial Pit Filling (Hydrological Conditioning):**
    * **Input (Synthetic):** A $5 \times 5$ sloped grid containing a single central depression cell ($z = 50\text{ m}$) surrounded by higher neighbors ($z \ge 55\text{ m}$).
-   * **Expected Result:** After depression filling, the central cell's elevation rises to match its lowest spill-over neighbor ($55\text{ m}$), eliminating internal sinks and guaranteeing continuous outflow to the grid boundary.
-3. **Test Case 3 — CRS & Unit Enforcement Guardrail:**
-   * **Input (Synthetic):** A mock raster tagged in geographic degrees (`EPSG:4326`) instead of a projected metric CRS.
-   * **Expected Result:** The pipeline automatically reprojects the raster to `EPSG:32644` (or raises a validation error when strict metric mode is enforced) and logs `units: meters` in `geospatial_manifest.json`.
+   * **Expected Result:** After depression filling, the central cell's elevation rises to match its lowest spill-over neighbor ($55\text{ m}$), eliminating internal sinks and restoring continuous downslope outflow.
+3. **Test Case 3 — CRS & Extent Guardrail:**
+   * **Input (Synthetic):** A mock raster tagged in geographic degrees (`EPSG:4326`) or outside the configured UTM zone extent.
+   * **Expected Result:** The pipeline rejects silent hardcoding—either reprojecting explicitly to the validated target CRS (`EPSG:32643`) or raising a validation error when coordinates fall outside the expected zone extent—and records `units: meters` in `geospatial_manifest.json`.
 
 **Assumptions & Limitations:**
-* **Assumptions:** Input DEMs represent bare-earth terrain without severe urban building artifacts; D8 single-flow-direction routing is sufficient for initial sub-basin delineation.
-* **Limitations:** $30\text{ m}$ open-access DEMs cannot resolve narrow urban storm drains or micro-topography; hydrological conditioning alters raw elevation values in flat floodplains and should not be treated as raw observed topography.
+* **Assumptions:** Synthetic test grids use regular square cells in a projected metric CRS; D8 single-flow-direction routing is appropriate for initial terrain conditioning verification.
+* **Limitations:** Synthetic grids validate algorithmic correctness and CRS guardrails only—they do not capture real-world DEM noise, urban drainage structures, or floodplain complexity until an approved study area and DEM are introduced.
