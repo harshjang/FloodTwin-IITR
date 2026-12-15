@@ -62,3 +62,29 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 ## Ownership and licensing
 
 The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+
+
+## Initial implementation proposal: 3D rainfall waterlogging twin for Kasturba Bhawan
+
+### Problem and study area
+
+Rainfall can cause localized waterlogging that disrupts movement around Kasturba Bhawan and the nearby hockey ground at IIT Roorkee. This project will create an interactive digital twin of that campus zone to show where rainwater may collect and help users compare possible drainage improvements. The study area includes the buildings, roads, paved surfaces, grounds, vegetation, and visible drainage features in the zone, approximately 29°52′ N, 77°54′ E.
+
+### Approach and tools
+
+Over four weeks, the project will build a browser-based 3D map using React and Three.js. OpenStreetMap data exported through Overpass Turbo will provide initial roads and building footprints; an appropriate elevation source will provide terrain. Campus map information and field observations can refine surface and drainage features. Data sources, dates, licences, resolution, coordinate systems, units, and processing steps will be recorded.
+
+A simple grid-based model will show relative water accumulation as users adjust rainfall intensity. Two or three selectable interventions, such as additional storm drains or permeable paving, will let users compare simulated outcomes and illustrative costs. The interface will include a scenario dashboard and navigable 3D scene.
+
+### Plan and checks
+
+- **Week 1:** Confirm the compact study boundary; obtain and prepare map data. Milestone: load the campus footprints in the 3D project.
+- **Week 2:** Add buildings, roads, open spaces, terrain variation, and camera controls. Milestone: navigable 3D campus scene.
+- **Week 3:** Add rainfall controls, grid-based accumulation, and drainage options. Milestone: compare rainfall and intervention scenarios.
+- **Week 4:** Refine the dashboard, deploy the web demo or package an executable, and record a two-minute walkthrough.
+
+During development, map features will be checked against campus imagery and available ground information. Scenario behavior will be reviewed across rainfall settings and terrain conditions, and available campus observations or event records can guide refinements. Assumptions and illustrative intervention costs will be documented alongside the results.
+
+### Expected output
+
+An interactive 3D digital twin of the Kasturba Bhawan and hockey ground zone with a rainfall intensity control, visual water accumulation, two or three drainage comparison options, a dashboard, and a shareable demonstration. The simulation supports scenario exploration; detailed drainage design would use surveyed infrastructure and engineering calculations.
