@@ -88,9 +88,24 @@ class ExposureTests(unittest.TestCase):
         self.check(measure(ROAD, []), 0, 0, "none")
 
     def test_crs_contract(self):
-        for bad in ("EPSG:4326", "EPSG:2263", "EPSG:32644", None, "invalid"):
+        for bad in ("EPSG:4326", "EPSG:2263", None, "invalid"):
             with self.subTest(crs=bad), self.assertRaises(ValueError):
                 measure_exposure(ROAD, [BOX], road_crs=CRS, flood_crs=bad)
+
+    def test_mismatched_projected_metre_crss(self):
+        # Both use metres, but UTM zones 43N and 44N have different origins.
+        with self.assertRaisesRegex(ValueError, "CRS must match"):
+            measure_exposure(ROAD, [BOX], road_crs="EPSG:32643", flood_crs="EPSG:32644")
+
+    def test_repeated_multiline_component(self):
+        with self.assertRaisesRegex(ValueError, "Road must be simple"):
+            measure(MultiLineString([ROAD, ROAD]))
+
+    def test_partially_overlapping_multiline_components(self):
+        # Offsets 4 through 6 would otherwise contribute twice to the denominator.
+        road = MultiLineString([line((0, 3), (6, 3)), line((4, 3), (8, 3))])
+        with self.assertRaisesRegex(ValueError, "Road must be simple"):
+            measure(road)
 
     def test_invalid_roads(self):
         for road in [None, Point(0, 0), LineString(), line((1, 1), (1, 1)),
