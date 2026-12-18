@@ -1,0 +1,9 @@
+numpy
+numba
+rasterio
+shapely>=2
+pyproj
+requests
+
+scipy
+affine
