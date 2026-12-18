@@ -1,11 +1,14 @@
-"""Create a self-contained static hosting directory. Only public replay assets are staged."""
+"""Create a self-contained static hosting directory. Includes the public solver."""
 from pathlib import Path
 from shutil import copyfile
 from hashlib import sha256
 import gzip,json
 import numpy as np
 web=Path('web');dest=Path('dist');dest.mkdir(exist_ok=True)
-html=(web/'index.html').read_text().replace('<option value="custom">Custom solver</option>', '').replace('<script src="app.js">','<script src="loader.js"></script><script src="app.js">').replace('Local · Research build','Research replay')
+html=(web/'index.html').read_text().replace('<body>', '<body data-worker="true">').replace('<script src="app.js">','<script src="loader.js"></script><script src="app.js">').replace('Local · Research build','Research model')
+html=html.replace('Custom solver','Custom rainfall').replace('max=60 value=15','max=60 value=1').replace('Choose measures below.', 'Runs on this device. Keep this tab open. Long runs may take several minutes. Choose measures below.').replace('id="progress"', 'id="progress" role="status"')
+from browser_domain import export
+export(dest)
 (dest/'index.html').write_text(html)
 copyfile(web/'app.js',dest/'app.js');copyfile('THREE-LICENSE.txt',dest/'THREE-LICENSE.txt')
 keys=['campus.glb','sites.json','catalog.json','gridReport.json']+[x+'.bin' for x in 'ground eligible road interior slope_deg contributing_area depression_depth pulseGrid stormGrid'.split()]
@@ -59,3 +62,4 @@ window.fetch=async input=>{
 }
 ''')
 print('Verified',len(keys),'assets')
+

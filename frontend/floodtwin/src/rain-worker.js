@@ -1,0 +1,142 @@
+// One-metre diffusive wave model. Raster order matches browser_domain.py.
+const N=111000, W=500, array=()=>new Float64Array(N)
+function layout(cfg,eligible,presets){
+ if(!cfg.points.length)return presets
+ const layers=[array(),array(),array()],used=new Uint8Array(N)
+ for(const [kind,i] of cfg.points){
+  if(!(eligible[i]&kind))throw Error('Ineligible site')
+  const radius={1:0,2:12,4:6}[kind]
+  for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+   const j=i+dy*W+dx
+   if(i%W+dx<0||i%W+dx>=W||dx*dx+dy*dy>radius*radius||!(eligible[j]&kind))continue
+   if(used[j])throw Error('Overlapping zones')
+   used[j]=1
+   layers[Math.log2(kind)][j]=1
+  }
+ }
+ return layers
+}
+function simulate(cfg,domain,mask,record){
+ const start=performance.now()
+ const [z,a,rough,soilRate,east,south,b,catchment,road,d,p,t,eligible]=domain
+ const [drains,paving,tanks]=layout(cfg,eligible,[d,p,t])
+ const {rate,minutes,soil,pattern,budget,extra,capacity}=cfg
+ const duration=minutes*60,recession=300,depth=cfg.depth/100
+ const n=rough.slice(),rain=array(),inf=array(),drain=array(),cap=array()
+ let credits=0,area=0
+ const cells=new Int32Array(N)
+ let count=0
+ for(let i=0;i<N;i++)if(a[i]>0){
+  cells[count++]=i
+  area+=a[i]
+  const paved=mask&2?paving[i]*road[i]:0
+  if(mask&1&&drains[i]){drain[i]=capacity/1000;credits+=5}
+  if(mask&4)cap[i]=tanks[i]*depth*a[i]
+  credits+=paved*.05+cap[i]*2
+  n[i]=Math.fround(n[i]+paved*.009)
+  inf[i]=a[i]*Math.fround(soilRate[i]+paved*extra)*[1.75,1,.25][soil]/3600000
+  rain[i]=catchment[i]/3600000*rate
+ }
+ if(credits>budget+1e-6)throw Error('Insufficient budget')
+ // Store each shared face once. Limit flux using both open cell areas.
+ const left=new Int32Array(2*N),right=left.slice()
+ const weights=new Float64Array(2*N),limits=weights.slice(),sill=weights.slice(),flux=weights.slice()
+ let faces=0
+ function face(i,j,width){
+  if(!width||!(a[j]>0))return
+  left[faces]=i;right[faces]=j
+  weights[faces]=2*width/(n[i]+n[j])
+  limits[faces]=.24/(1/a[i]+1/a[j])
+  sill[faces++]=Math.max(z[i],z[j])
+ }
+ for(let k=0;k<count;k++){
+  const i=cells[k]
+  face(i,i+1,east[i]);face(i,i+W,south[i])
+ }
+ const v=array(),st=array(),eta=array(),out=array(),boundary=array()
+ const frames=(duration+recession)/30,metrics=[]
+ const buf=new Uint16Array(record?(frames+1)*N:0)
+ let steps=0,total=0,infil=0,removed=0,escaped=0,released=0
+ for(let frame=1;frame<=frames;frame++){
+  const end=frame*30,early=end<=duration/2
+  const factor=end>duration?0:!pattern?1:early===(pattern===1)?1.5:.5
+  for(let time=0;time<30-1e-9;steps++){
+   let dt=Math.min(.5,30-time),peak=1e-9
+   for(let k=0;k<count;k++){
+    const i=cells[k]
+    peak=Math.max(peak,(v[i]+rain[i]*factor*dt)/a[i])
+   }
+   dt=Math.min(dt,.45/Math.sqrt(9.81*peak))
+   for(let k=0;k<count;k++){
+    const i=cells[k],r=rain[i]*factor*dt
+    total+=r;v[i]+=r
+    const loss=Math.min(v[i],inf[i]*dt)
+    infil+=loss;v[i]-=loss
+    const take=Math.min(v[i],drain[i]*dt)
+    removed+=take;v[i]-=take
+    const release=Math.min(st[i],cap[i]/7200*dt)
+    released+=release;st[i]-=release
+    const fill=Math.min(v[i],Math.max(0,cap[i]-st[i]))
+    st[i]+=fill;v[i]-=fill
+    const h=v[i]/a[i]
+    eta[i]=z[i]+h
+    out[i]=boundary[i]=b[i]?b[i]*h**(5/3)*Math.sqrt(h)/n[i]:0
+   }
+   for(let f=0;f<faces;f++){
+    const i=left[f],j=right[f],h=Math.max(eta[i],eta[j])-sill[f]
+    if(h<1e-8){flux[f]=0;continue}
+    const delta=eta[i]-eta[j],s=Math.abs(delta)
+    const q=Math.min(weights[f]*h*Math.cbrt(h*h)*Math.sqrt(s),limits[f]*s/dt)
+    flux[f]=delta<0?-q:q
+    out[delta<0?j:i]+=q
+   }
+   // Scale all withdrawals from each donor together before transferring.
+   for(let k=0;k<count;k++){
+    const i=cells[k]
+    out[i]=out[i]>0?Math.min(dt,v[i]/out[i]):dt
+   }
+   for(let f=0;f<faces;f++){
+    const i=left[f],j=right[f],q=flux[f],dv=q*out[q<0?j:i]
+    v[i]-=dv;v[j]+=dv
+   }
+   for(let k=0;k<count;k++){
+    const i=cells[k],dv=boundary[i]*out[i]
+    escaped+=dv;v[i]-=dv
+    if(!(v[i]>=-1e-12)||!Number.isFinite(v[i]))throw Error('Invalid volume')
+    if(v[i]<0)v[i]=0
+   }
+   time+=dt
+  }
+  let wet=0,max=0,surface=0,stored=0,roads=0
+  for(let k=0;k<count;k++){
+   const i=cells[k],h=v[i]/a[i]
+   if(h>=.05)wet+=a[i]
+   if(Math.fround(h)>=Math.fround(.05))roads+=road[i]
+   max=Math.max(max,h);surface+=v[i];stored+=st[i]
+   if(record){
+    const x=Math.fround(Math.fround(h)*10000),lo=Math.floor(x)
+    buf[frame*N+i]=x-lo===.5?lo+(lo&1):Math.round(x)
+   }
+  }
+  const error=total-infil-removed-escaped-released-surface-stored
+  if(Math.abs(error)>Math.max(1e-7,total*.001)||max>=6.55)throw Error('Simulation outside model limits')
+  metrics.push({time_s:end,wet_area_m2:wet,max_depth_m:max,surface_m3:surface,storage_m3:stored,rain_m3:total,infiltration_m3:infil,drain_m3:removed,boundary_m3:escaped,release_m3:released,residual_m3:error,road_m2:roads})
+  postMessage({progress:(mask?'Plan':'Baseline')+' · '+Math.round(frame*100/frames)+'%'})
+ }
+ const highest=key=>Math.max(...metrics.map(m=>Math.abs(m[key])))
+ const summary={...cfg,name:'runBrowser'+mask,tag:'1m',mask,credits,duration,recession,depth,steps,area,dt:.5,adaptive:true,runtime:(performance.now()-start)/1000,peak:highest('wet_area_m2'),maximum:highest('max_depth_m'),volume:highest('surface_m3'),residual:highest('residual_m3')}
+ return {result:{metrics,summary},buffer:buf.buffer}
+}
+self.onmessage=async({data:cfg})=>{
+ try{
+  if(!Number.isInteger(cfg.minutes)||cfg.minutes<1||cfg.minutes>60||!(cfg.rate>=0&&cfg.rate<=150))throw Error('Check storm settings')
+  const response=await fetch('domain.dat')
+  if(!response.ok)throw Error('Could not load campus grid')
+  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  if(bytes.byteLength!==13*N*8)throw Error('Incomplete grid')
+  const domain=Array.from({length:13},(_,i)=>new Float64Array(bytes,i*N*8,N))
+  const baseline=simulate(cfg,domain,0,!cfg.mask)
+  const selected=cfg.mask?simulate(cfg,domain,cfg.mask,true):baseline
+  postMessage({base:baseline.result,run:selected.result,buffer:selected.buffer},[selected.buffer])
+ }catch(e){postMessage({error:e.message})}
+}

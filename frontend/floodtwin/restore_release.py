@@ -24,3 +24,6 @@ with ThreadPoolExecutor(4) as pool:
         if len(data)!=size or hashlib.sha256(data).hexdigest()!=index['hashes'][name]:raise ValueError(name)
         (target/name).write_bytes(data)
 print('Restored and verified',len(index['files']),'assets')
+
+(target/'domain.dat').write_bytes(fetch('domain.dat'))
+

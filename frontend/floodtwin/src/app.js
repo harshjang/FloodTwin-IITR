@@ -6,7 +6,47 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 const $=id=>document.getElementById(id),host=$('view'),seek=$('seek'),boxes=[...document.querySelectorAll('#options input')]
-const scene=new T.Scene(), gl=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+// Keep the orthographic camera, controls and raster coordinates on WebGL-free devices.
+function rasterRenderer(){
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ const base=document.createElement('canvas'),overlay=document.createElement('canvas')
+ for(const c of [base,overlay]){c.width=500;c.height=222}
+ let ready=false
+ return {domElement:canvas,setPixelRatio(){},setSize(w,h){canvas.width=w;canvas.height=h},
+ render(scene,camera){
+  if(!active||!ground)return
+  if(!ready){
+   const context=base.getContext('2d'),img=context.createImageData(500,222)
+   for(let i=0;i<111000;i++){
+    const shade=Math.max(-15,Math.min(15,(ground[i]-215)*4))
+    img.data.set(ground[i]<-9000?[228,236,234,255]:road[i]>32?[158,171,174,255]:eligible[i]?[189+shade,210+shade,181+shade,255]:[244,241,227,255],i*4)
+   }
+   context.putImageData(img,0,0);ready=true
+  }
+  camera.updateMatrixWorld()
+  const scale=canvas.width*camera.zoom/(camera.right-camera.left)
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#e2eae9';ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.setTransform(scale,0,0,scale,canvas.width/2-camera.position.x*scale,canvas.height/2-camera.position.z*scale)
+  ctx.imageSmoothingEnabled=false
+  overlay.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),500,222),0,0)
+  ctx.drawImage(base,0,0);ctx.drawImage(overlay,0,0)
+  for(const m of markers.children){
+   ctx.fillStyle='#'+m.material.color.getHexString()
+   ctx.beginPath();ctx.arc(m.position.x,m.position.z,3,0,2*Math.PI);ctx.fill()
+   ctx.lineWidth=1/scale;ctx.strokeStyle='#243342';ctx.stroke()
+  }
+ }}
+}
+const scene=new T.Scene()
+let gl,flat=false
+try{gl=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}
+catch{
+ flat=true;gl=rasterRenderer()
+ for(const id of ['orbit','trees','buildings','feature'])$(id).style.display='none'
+ $('layer').value='map'
+ $('layer').querySelector('option[value=surface]').disabled=true
+ document.querySelector('.tag').textContent='2D · WebGL unavailable'
+}
 gl.setPixelRatio(Math.min(devicePixelRatio,1.5));host.append(gl.domElement)
 scene.background=new T.Color(0xe2eae9)
 const sun=new T.DirectionalLight(0xfff4de,1.75);sun.position.set(-220,420,130);scene.add(sun,new T.HemisphereLight(0xffffff,0xc4d0d0,1.9))
@@ -32,6 +72,7 @@ function resize(){
  camera.updateProjectionMatrix();draw()
 }
 function view(plan){
+ if(flat)plan=true
  ctrl?.dispose()
  camera=plan?new T.OrthographicCamera(-1,1,1,-1,.1,4000):new T.PerspectiveCamera(38,1,.35,4000)
  if(plan){camera.up.set(0,0,-1);camera.position.set(250,600,111)}
@@ -66,8 +107,27 @@ function showSites(mask){
  let m=new T.Mesh(new T.OctahedronGeometry(2.5),new T.MeshBasicMaterial({color:[0xff722a,0xffc800,0xcb427e][j]}));m.position.set(x,y+4,z);markers.add(m)
  }
 }
-function fail(e){stop();$('loading').classList.remove('hidden');$('loading').textContent=e.message+' · Start the supplied local server and reload.'}
-let customKey='',job=''
+function fail(e){stop();$('loading').classList.remove('hidden');$('loading').textContent=e.message+' · Reload to retry.'}
+const inBrowser=document.body.dataset.worker==='true'
+let customKey='',job='',computed,cancelWorker
+function compute(cfg){
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker('rain-worker.js')
+  function finish(error,result){
+   worker.terminate()
+   cancelWorker=null
+   if(error)reject(error)
+   else resolve(result)
+  }
+  cancelWorker=()=>finish(Error('Cancelled · previous result retained'))
+  worker.onerror=()=>finish(Error('Worker failed. Reload the page and retry.'))
+  worker.onmessage=({data})=>{
+   if(data.progress)$('progress').textContent=data.progress
+   else finish(data.error?Error(data.error):null,data)
+  }
+  worker.postMessage(cfg)
+ })
+}
 async function load(initial=false){
  const custom=$('storm').value==='custom'
  $('custom').classList.toggle('hidden',!custom)
@@ -79,7 +139,7 @@ async function load(initial=false){
  let base=era?'era0':'base0',key=era?'era'+mask:mask?'plan'+mask:base
  $('loading').textContent='Loading simulation…';$('loading').classList.remove('hidden')
  if(custom){base=customKey+"0";key=customKey+mask}
- let [r,b,data]=await Promise.all([read(key+'.json'),read(base+'.json'),read(key+'.bin',true)])
+ let [r,b,data]=custom&&inBrowser?[computed.run,computed.base,computed.buffer]:await Promise.all([read(key+'.json'),read(base+'.json'),read(key+'.bin',true)])
  if(id!==seq)return
  active=r;baseline=b;depth=new Uint16Array(data)
  if(depth.length!==111000*(r.metrics.length+1))throw Error('Incomplete depth frames')
@@ -137,6 +197,11 @@ host.onpointerup=e=>{
  if(!down||!active||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return
  let rect=host.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera)
+ if(flat){
+  const x=Math.floor(ray.ray.origin.x),y=Math.floor(ray.ray.origin.z)
+  if(x>=0&&x<500&&y>=0&&y<222){probe=y*500+x;if(toolNow())place(probe);inspect()}
+  return
+ }
  const hit=ray.intersectObject(terrain)[0]
  if(hit){probe=Math.min(221,Math.floor(hit.point.z))*500+Math.min(499,Math.floor(hit.point.x));if(toolNow())place(probe);inspect()}
 }
@@ -156,7 +221,7 @@ async function post(url,cfg){
  let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)})
  let obj=await r.json();if(!r.ok)throw Error(obj.error||'Launch with RUN.cmd');return obj
 }
-$('cancel').onclick=async()=>{if(job)await post('/cancel/'+job,{})}
+$('cancel').onclick=async()=>{if(cancelWorker)return cancelWorker();if(job&&!inBrowser)await post('/cancel/'+job,{})}
 $('run').onclick=async()=>{
  const cfg={points,budget:budget(),pattern:+$('pattern').value,soil:+$('soil').value,mask:boxes.reduce((v,b)=>v+(b.checked?+b.value:0),0)}
  for(let id of ['rate','minutes','capacity','depth','extra'])cfg[id]=Number($(id).value)
@@ -164,6 +229,15 @@ $('run').onclick=async()=>{
  let fields=[...document.querySelectorAll('#custom input,#custom select,#editor button,#budget,#run,#storm,#reset,#options input')]
  try{
   $('tool').value=0;update();fields.forEach(e=>e.disabled=true)
+  if(inBrowser){
+   for(const field of document.querySelectorAll('#custom input')){
+    if(!field.value||!Number.isInteger(+field.value)||+field.value<+field.min||+field.value>+field.max)throw Error('Check '+field.parentNode.textContent.trim()+' limits and enter a whole number.')
+   }
+   job='runBrowser'
+   $('cancel').disabled=false
+   $('progress').textContent='Loading campus grid…'
+   computed=await compute(cfg)
+  }else{
   job=(await post('/jobs',cfg)).key;$('cancel').disabled=false
   while(true){
    let state=await read('/jobs/'+job)
@@ -171,6 +245,7 @@ $('run').onclick=async()=>{
    if(state.status==='complete')break
    if(state.status==='stopped')throw Error('Stopped. For missing dependencies use SETUP.cmd.')
    await new Promise(r=>setTimeout(r,700))
+  }
   }
   customKey=job;await load();$('progress').textContent='Complete · CSV available'
  }catch(e){$('progress').textContent=e.message}
@@ -249,10 +324,16 @@ $('review').onclick=()=>{
 $('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'3.0',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
 $('snapshot').onclick=()=>{gl.render(scene,camera);gl.domElement.toBlob(b=>save(active.summary.name+'-'+seek.value+'.png',b))}
 async function init(){
- const [model,g,locations]=await Promise.all([new GLTFLoader().loadAsync('campus.glb',e=>{if(e.total)$('loading').textContent='Campus · '+Math.round(100*e.loaded/e.total)+'%'}),read('ground.bin',true),read('sites.json')])
+ const [model,g,locations]=await Promise.all([flat?null:new GLTFLoader().loadAsync('campus.glb',e=>{if(e.total)$('loading').textContent='Campus · '+Math.round(100*e.loaded/e.total)+'%'}),read('ground.bin',true),read('sites.json')])
  eligible=new Uint8Array(await read('eligible.bin',true));road=new Uint8Array(await read('road.bin',true));catalog=await read('catalog.json')
  for(let [k,path,cap,title] of [['slope','slope_deg',30,'Slope · blue 0° to red 30°+'],['basins','depression_depth',.4,'Static fill depth · blue 0 to red 40+ cm'],['catchment','contributing_area',1000,'Static D4 · blue 1 to red 1,000+ m² · log']])layers[k]=[new Float32Array(await read(path+'.bin',true)),cap,title]
- root=model.scene;scene.add(root);ground=new Float32Array(g);sites=locations
+ ground=new Float32Array(g);sites=locations
+ if(flat){
+  waves={surface:{visible:false},tick(){},frame(){}}
+  await load(true)
+  return
+ }
+ root=model.scene;scene.add(root)
  const features=[]
  root.traverse(o=>{if(/^bldg_\d+$|^Link_\d+_estimated$/.test(o.name))features.push(o)})
  features.sort((a,b)=>a.name.localeCompare(b.name))
