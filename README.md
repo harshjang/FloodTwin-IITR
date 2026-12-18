@@ -62,3 +62,62 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 ## Ownership and licensing
 
 The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+
+
+
+## Proposed Contribution: Geospatial Data Validation and Preprocessing Workflow
+
+### 1. Problem Statement
+
+Geospatial datasets are essential inputs for flood analysis. However, inconsistencies in coordinate reference systems (CRS), raster resolution, no-data values, vector geometries, and dataset metadata can affect the reliability of downstream geospatial and flood-modelling workflows.
+
+This contribution proposes a reusable workflow to inspect and validate geospatial datasets before they are used in further analysis.
+
+### 2. Proposed Approach
+
+The implementation will focus on:
+
+- Inspecting raster and vector datasets and extracting their metadata.
+- Checking CRS information and coordinate system consistency.
+- Validating raster resolution, dimensions, data types, and no-data values.
+- Checking vector geometries for invalid or empty features.
+- Verifying the availability of essential dataset metadata and provenance information.
+- Generating a structured validation report highlighting errors, warnings, and missing information.
+
+### 3. Proposed Tools and Technologies
+
+- Python
+- Rasterio for raster data inspection.
+- GeoPandas for vector data handling.
+- PyProj for coordinate reference system operations.
+
+The final technology choices will follow project requirements and mentor approval.
+
+### 4. Data Requirements
+
+The workflow will use approved sample raster and vector datasets with documented sources, licences, spatial coverage, CRS, units, and resolution.
+
+No restricted or unapproved datasets will be committed to the repository.
+
+### 5. Validation Plan
+
+The workflow will be tested using representative raster and vector datasets, including cases with:
+
+- Valid and missing CRS information.
+- Different raster resolutions.
+- Missing or inconsistent no-data values.
+- Valid and invalid vector geometries.
+- Complete and incomplete dataset metadata.
+
+Expected validation results will be checked against known dataset properties and controlled test cases.
+
+### 6. Expected Deliverables
+
+- Reusable geospatial dataset inspection and validation scripts.
+- CRS, raster metadata, and vector geometry validation checks.
+- Structured validation reports.
+- Documentation explaining the workflow, assumptions, limitations, and usage.
+
+### 7. Scope and Dependencies
+
+This is an initial implementation proposal. The study area, approved datasets, final validation requirements, and technology choices will be confirmed with the project mentor before implementation.
