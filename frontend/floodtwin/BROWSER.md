@@ -44,3 +44,13 @@ node check_browser.cjs
 ```
 
 The included indices in src/rings.json and src/drainage.json are derived from the original footprints and D4 grid. Rebuild when changing geometry using building_rings.py and routing_index.py with Shapely 2, PyProj, Rasterio and NumPy plus the original geospatial outputs.
+
+## Workspace update 4.1
+
+Open Scenario to choose a replay or simulate a storm. Expand Drainage, soil & rainfall data for the optional pipe and weather controls. The displayed storm and measures are identified above the chart. Settings edited since the last completed run have a warning. Select a point on the chart to move to the nearest sample. Space starts and pauses playback, and the left and right arrows change samples when focus is outside a form control. Use Fit to restore the campus extent. On small screens, Controls opens the sidebar.
+
+The 2D view uses the north-up JPEG already embedded in the original GLB. The build extracts it unchanged. Hatching marks pixels beyond the higher-confidence photo interior. Use Layers to toggle the image and adjust classified overlay opacity. The default 2D view highlights cells reaching 5 cm at the displayed time. All depths includes shallow layers down to 1 mm. Maps use 0.1 mm rounding while summary metrics use solver precision.
+
+Use Analysis for ranked exposure, point history, comparison maps, estimates and grid sensitivity. In Check field observations download the template, then import a CSV for the displayed storm. Use unquoted numeric columns easting,northing,minute,depth_cm in that exact order. Enter WGS84 UTM 43N positions in metres and elapsed decimal minutes from scenario start. Use measured water above local ground in centimetres. Files stay on this device. Samples outside the active domain or time range are rejected. Matching uses the containing 1 m cell and the nearest saved frame, choosing the earlier frame on ties. Positive bias means the model estimates greater depth. Review timing offsets and the matched CSV before interpreting errors. A new simulation clears the comparison.
+
+Run `node check_observations.mjs` with Node 22. Synthetic unit checks do not establish field accuracy. A matched local storm, measured depths and surveyed drainage geometry are still needed for calibration.

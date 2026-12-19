@@ -6,7 +6,7 @@ import gzip,json
 import numpy as np
 web=Path('web');dest=Path('dist');dest.mkdir(exist_ok=True)
 html=(web/'index.html').read_text().replace('<body>', '<body data-worker="true">').replace('<script src="app.js">','<script src="loader.js"></script><script src="app.js">').replace('Local · Research build','Research model')
-html=html.replace('Custom solver','Custom rainfall').replace('max=60 value=15','max=60 value=1').replace('Choose measures below.', 'Runs on this device. Keep this tab open. Long runs may take several minutes. Choose measures below.').replace('id="progress"', 'id="progress" role="status"')
+html=html.replace('Custom solver','Custom rainfall').replace('max=60 value=15','max=60 value=1').replace('Choose measures below.', 'Runs on this device. Keep this tab open. Long storms can take tens of minutes.')
 from browser_domain import export
 export(dest)
 (dest/'index.html').write_text(html)
@@ -71,3 +71,16 @@ with (dest/'NOTICE.txt').open('w') as out:
   for file in module.iterdir():
    if file.name.lower().startswith('license') and file.is_file():
     print(module.name,file.read_text(),sep='\n',file=out)
+
+# Original campus texture uses UV = (x/500, z/222). Keep north at the top.
+import struct
+with (web/'campus.glb').open('rb') as glb:
+ glb.seek(12)
+ length,kind=struct.unpack('<II',glb.read(8))
+ model=json.loads(glb.read(length))
+ glb.read(8)
+ image=model['images'][0]
+ assert image['mimeType']=='image/jpeg'
+ view=model['bufferViews'][image['bufferView']]
+ glb.seek(view.get('byteOffset',0),1)
+ (dest/'campus.jpg').write_bytes(glb.read(view['byteLength']))
