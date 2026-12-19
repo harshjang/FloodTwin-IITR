@@ -84,3 +84,7 @@ with (web/'campus.glb').open('rb') as glb:
  view=model['bufferViews'][image['bufferView']]
  glb.seek(view.get('byteOffset',0),1)
  (dest/'campus.jpg').write_bytes(glb.read(view['byteLength']))
+
+# Recompute the four replay cases whenever the domain or solver is rebuilt.
+import subprocess
+subprocess.run(['node','build_comparison.cjs'],check=True)

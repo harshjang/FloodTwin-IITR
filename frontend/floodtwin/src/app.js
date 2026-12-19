@@ -1,3 +1,4 @@
+import {setupComparison,blockageDelta,locateChange} from './comparison.js'
 import {daylight,tintWater} from './daylight.js'
 let lightMap,waterFrame,tableFrames
 import {cpuView} from './cpu-view.js'
@@ -534,6 +535,13 @@ async function load(initial=false){
  let [r,b,data,reference]=custom&&inBrowser?[computed.run,computed.base,computed.buffer,computed.reference]:await Promise.all([read(key+'.json'),read(base+'.json'),read(key+'.bin',true),inBrowser&&mask?read(base+'.bin',true):null])
  if(id!==seq)return
  active=r;baseline=b;depth=new Uint16Array(data)
+ otherDepth=custom&&computed?.peer||null
+ $('blockOption').disabled=!otherDepth
+ $('studyNote').hidden=!otherDepth
+ $('locateChange').disabled=$('pairTif').disabled=!domain
+ if(otherDepth)$('pairHint').textContent='Stress test · '+r.summary.tableCm+' cm water table · '+(r.summary.outfall?'open':'blocked')+' outlet. The model puts all overflow into one 1 m cell. Local depth spikes depend on this assumption.'
+ else if($('layer').value==='blockage')$('layer').value='flood'
+ $('compareDrain').hidden=!inBrowser
  tableFrames=custom&&computed?.waterTable?new Uint8Array(computed.waterTable):null
  $('gwOption').disabled=$('gwTif').hidden=$('showGW').hidden=!tableFrames
  $('netOption').disabled=$('pipeGeo').hidden=$('showNet').hidden=!r.network
@@ -591,6 +599,15 @@ function update(){
  effects.frame(direction,frame,ground,t<active.summary.duration?intensity:0,drains,mode==='pipes'&&!tool&&active.network?{...active.network,m,previous,ground}:null)
  waves.frame(frame,next,t<active.summary.duration?Math.min(1,intensity/60):0,direction)
  paint(buf,(mode==="roads"||mode==="flood")?"map":mode,frame,ground,fields,active.metrics.at(-1).time_s,tool,eligible,zones)
+ if(!tool&&mode==='blockage'&&otherDepth){
+  const deltas=blockageDelta(depth,otherDepth,active.summary.outfall,k)
+  for(let i=0;i<111000;i++){
+   const diff=deltas[i]
+   if(Math.abs(diff)<10)continue
+   const alpha=Math.min(245,140+Math.abs(diff)*.33)
+   buf.set(diff>0?[225,74,20,alpha]:[0,174,187,alpha],4*i)
+  }
+ }
  if(!tool&&mode==='gw'&&tableFrames){
   for(let i=0;i<111000;i++){
    const code=tableFrames[k*111000+i]
@@ -628,6 +645,7 @@ function update(){
  const key=$('legend')
  key.innerHTML=tool?'Green · eligible　 Orange · placed':mode==='surface'?(flat?'Depth shading · ≥1 mm · click to measure':'Water surface · ≥1 mm · click to measure'):mode==='terrain'?'Source terrain':mode==='elevation'?'Ground · blue 211 m to gold 220 m':mode==='arrival'||mode==='duration'?'≥ 5 cm · blue 0 to gold '+(active.summary.duration+active.summary.recession)/60+' min':mapLegend
  if(layers[mode]&&!tool)key.textContent=layers[mode][2]
+ if(!tool&&mode==='blockage')key.innerHTML='Blocked − open now · ≥1 mm <i style="background:#e14a14"></i>Deeper <i style="background:#00aebb"></i>Shallower'
  if(!tool&&mode==='gw')key.innerHTML='Water table below ground · cm <i style="background:#692198"></i>≈0 <i style="background:#1658b8"></i>2–20 <i style="background:#18afb9"></i>22–60 <i style="background:#c2d2ae"></i>60+'
  if(!tool&&mode==='pipes')key.textContent='Hypothetical pipes · teal <50% · amber 50–85% · red ≥85% · square = junction · ring = overflow'
  if(!tool&&mode==='change')key.innerHTML=active.summary.mask?'<i style="background:#009fb2"></i>Lower peak <i style="background:#de4a16"></i>Higher peak · changes ≥ 1 mm':'Choose a measure to see peak depth changes'
@@ -675,6 +693,11 @@ function inspect(){
  const x=probe%500,z=Math.floor(probe/500)
  const slope=layers.slope[0][probe]
  $('inspect').innerHTML='E '+(779681.5+x)+' · N '+(3307271.5-z)+'<br>'+(ground[probe]<-9000?'Inactive cell':'Ground '+ground[probe].toFixed(2)+' m · <b>'+(depth[+seek.value*111000+probe]/100).toFixed(2)+' cm</b><br>'+(road[probe]>32?'Road · ':'')+(slope>=0?'Slope '+slope.toFixed(1)+'°':'')+' · Peak '+(fields.peak[probe]/100).toFixed(1)+' cm'+(comparison&&active.summary.mask?' · Δ peak '+((fields.peak[probe]-comparison[probe])/100).toFixed(2)+' cm':''))
+ if(otherDepth&&ground[probe]>-9000){
+  const idx=+seek.value*111000+probe
+  const change=(active.summary.outfall?-1:1)*(depth[idx]-otherDepth[idx])/10
+  $('inspect').innerHTML+='<br>Blocked − open now '+(change>0?'+':'')+change.toFixed(1)+' mm'
+ }
  const code=tableFrames?.[+seek.value*111000+probe]
  if(code)$('inspect').innerHTML+='<br>Water table ≈ '+(code-1)*2+' cm below ground'
 }
@@ -745,7 +768,7 @@ $('run').onclick=async()=>{
   }
  }
  if(cfg.pattern&&cfg.rate>100){$('progress').textContent='Reduce mean intensity to 100 mm/h or less for a variable storm.';return}
- let fields=[...document.querySelectorAll('#custom input,#custom select,#custom button:not(#cancel),#custom textarea,#saveRun,#recall,#budget,#run,#storm,#reset,#options input')]
+ let fields=[...document.querySelectorAll('#compareDrain,#returnStudy,#custom input,#custom select,#custom button:not(#cancel),#custom textarea,#saveRun,#recall,#budget,#run,#storm,#reset,#options input')]
  try{
   $('tool').value=0;update();fields.forEach(e=>e.disabled=true)
   if(inBrowser){
@@ -860,7 +883,7 @@ $('review').onclick=()=>{
  }
  $('results').showModal()
 }
-$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.4',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
+$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.5',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
 $('gwTif').onclick=()=>{
  const k=+seek.value,frame=tableFrames.subarray(k*111000,(k+1)*111000)
  const bytes=raster(Int32Array.from(frame,v=>(v-1)*200),frame,false,true)
@@ -897,6 +920,76 @@ function setupFeatures(){
   view(false);ctrl.target.copy(target);camera.position.copy(target).add(new T.Vector3(12,60,63));ctrl.update();draw()
  }
 }
+// Map an archived pair without losing the user's current scenario or layout.
+$('locateChange').onclick=()=>{
+ if(!otherDepth||!domain)return
+ stop()
+ const spot=locateChange(depth,otherDepth,domain[1])
+ if(spot.cell<0){$('pairHint').textContent='No change at the saved depth precision.';return}
+ $('tool').value=0;basinCells=null;$('basin').textContent='Upstream area'
+ probe=spot.cell;seek.value=spot.frame;$('layer').value='blockage'
+ view(true)
+ ctrl.target.set(probe%500+.5,3,Math.floor(probe/500)+.5)
+ camera.position.set(ctrl.target.x,600,ctrl.target.z)
+ camera.zoom=7;ctrl.update();camera.updateProjectionMatrix()
+ update()
+ if(slim.matches)panel(false)
+}
+$('pairTif').onclick=()=>{
+ if(!otherDepth||!domain)return
+ const k=+seek.value,s=active.summary,time=active.metrics[k-1]?.time_s||0
+ const values=blockageDelta(depth,otherDepth,s.outfall,k)
+ const note='FloodTwin | blocked minus open depth (m), '+time+' s, initial table '+s.tableCm+' cm, hypothetical'
+ save('blocked-minus-open-'+s.tableCm+'cm-'+time+'s.tif',new Blob([raster(values,domain[1],false,false,note)],{type:'image/tiff'}))
+}
+let beforeStudy=null,otherDepth=null
+function snapshotForm(){
+ return {values:settingIds.map(id=>$(id).value),checks:['pipe','shared','network','aquifer'].map(id=>$(id).checked),
+  points,zones,mask:maskNow(),customKey,computed,forecastText,forecastSource,weather:$('weatherNote').textContent,
+  layer:$('layer').value,frame:+seek.value,progress:$('progress').textContent}
+}
+async function openStudy(data,peer,frame){
+ if(job||fitWorker)throw Error('Finish or cancel the running calculation first.')
+ stop()
+ if(!beforeStudy)beforeStudy=snapshotForm()
+ const s=data.run.summary
+ const form={...s,storm:'custom',depth:Math.round(s.depth*100),series:'',soilModel:'green',trunk:20}
+ for(const id of settingIds)$(id).value=form[id]
+ for(const id of ['pipe','network','aquifer'])$(id).checked=true
+ $('shared').checked=false
+ $('tool').value=0;points=[];zones=new Uint8Array(111000)
+ $('hint').textContent='Eight preset inlets · hypothetical branches'
+ boxes.forEach(b=>b.checked=+b.value===1)
+ forecastText='';$('weatherNote').textContent='Fixed test storm · no forecast'
+ soilControls()
+ computed={...data,peer};customKey='study'
+ $('returnStudy').hidden=false
+ $('layer').value='pipes'
+ await load()
+ seek.value=frame;update()
+ $('progress').textContent='Archived simulation · edit inputs to run a new scenario.'
+ if(slim.matches)panel(false)
+}
+$('returnStudy').onclick=async()=>{
+ if(!beforeStudy||job||fitWorker)return
+ stop()
+ const saved=beforeStudy
+ beforeStudy=null;$('returnStudy').hidden=true
+ settingIds.forEach((id,i)=>$(id).value=saved.values[i])
+ ;['pipe','shared','network','aquifer'].forEach((id,i)=>$(id).checked=saved.checks[i])
+ boxes.forEach(b=>b.checked=!!(saved.mask&+b.value))
+ ;({points,zones,customKey,computed,forecastText,forecastSource}=saved)
+ $('weatherNote').textContent=saved.weather;$('progress').textContent=saved.progress
+ $('hint').textContent=points.length?points.length+' restored positions.':'Using preset sites.'
+ $('tool').value=0;soilControls()
+ if(customMode()&&!customKey){
+  $('storm').value='design';await load();$('storm').value='custom'
+ }
+ await load()
+ $('layer').value=saved.layer;seek.value=saved.frame;update()
+}
+if(inBrowser)setupComparison({read,save,launch:openStudy,canOpen:()=>{if(!active||job||fitWorker)return false;stop();return true}})
+
 async function init(){
  if(inBrowser){
   $('subControls').hidden=false;$('weatherBox').hidden=false;$('minutes').max=360

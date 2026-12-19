@@ -27,6 +27,27 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 @media(max-width:850px){body:has(#panel:not(.hidden)) .mapright,body:has(#panel:not(.hidden)) nav{visibility:hidden}#panel{max-width:100vw}#toggle{min-height:42px}}
 @media(max-width:410px){#stats b{font-size:13px;margin:0;display:block}#stats div{font-size:10px}#stats{row-gap:3px}}
 @media(max-width:355px){#tour{display:none}header{gap:4px}}
+#compareDrain{width:100%;justify-content:space-between;margin-bottom:10px;color:#005f65;border-color:#8abfbf}
+#study{width:min(94vw,850px)}
+#study h2{font-size:20px;margin:0}
+#study p{margin:9px 0;font-size:13px}
+#studyChart{display:block;width:100%;font-size:12px;fill:#405c69;cursor:crosshair}
+#studyMetric{font-size:13px;max-width:100%}
+#studyTime{flex:1;min-height:20px;padding:0;width:auto}
+#study table{width:100%;border-collapse:collapse;font-size:13px}
+#study td,#study th{padding:3px 5px;text-align:right;border-bottom:1px solid #d9e4e6;white-space:nowrap}
+#study th{font-size:12px;color:#425e69}
+#study td:first-child,#study th:first-child{text-align:left}
+#study td button{min-height:32px;width:100%;justify-content:start;background:transparent;border-color:transparent}
+#study td button[aria-pressed=true]{border-color:#197675;background:#e4f4f2}
+#study tr:has([aria-pressed=true]){background:#f0f7f7}
+#study td span{width:10px;height:10px;border-radius:50%}
+#study td:nth-child(2){font-weight:bold}
+#studyEffect{border-left:3px solid #158280;padding:7px 10px;background:#f1f6f7}
+#study .row{gap:10px}
+#studyBody footer{position:static;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 0;height:auto}
+#studyStatus{color:#995011}
+@media(max-width:600px){#studyChart{font-size:17px}#study th:first-child,#study td:first-child{position:sticky;left:0;background:white}#study td button{font-size:12px;padding:4px}}
 </style></head>
 <body>
 <header><svg fill="none" height="36" stroke-linejoin="round" stroke-width="2.5" viewbox="0 0 36 36" width="36"><path d="M2 14L18 5L34 14L18 23Z" stroke="#79e3e1"></path><path d="M2 20L18 29L34 20M2 26L18 35L34 26" stroke="#38b9e8"></path></svg><strong>FloodTwin</strong><span class="campus">IIT Roorkee</span><div class="grow"></div><span class="tag">Local · Research build</span>
@@ -38,6 +59,9 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <div class="scroll">
 <section id="setupPane"><h2>Rainfall</h2><select aria-label="Storm" id="storm"><option value="design">Test storm · 60 mm/h</option><option value="era">July 2026 · ERA5 replay</option><option value="custom">Custom solver</option></select>
 <p class="muted" id="desc"></p>
+<button hidden id="compareDrain">Compare drainage scenarios <span>↗</span></button>
+<button hidden id="returnStudy">Restore previous setup</button>
+<div hidden id="studyNote"><p class="muted" id="pairHint"></p><button id="locateChange">Find largest change</button> <button id="pairTif">Δ GeoTIFF</button></div>
 <div class="hidden" id="custom"><small class="note">Choose measures below. Variable storms alternate between 0.5× and 1.5× the mean (up to 100 mm/h).</small>
 <label>Rain mm/h<input id="rate" inputmode="decimal" max="150" min="0" type="number" value="60"/></label>
 <label>Minutes<input id="minutes" inputmode="decimal" max="60" min="1" type="number" value="1"/></label>
@@ -111,7 +135,7 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <div class="readings"><button aria-label="Toggle scenario panel" id="toggle" title="Toggle scenario panel"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M3 4h18v16H3zM9 4v16"></path></svg><span>Controls</span></button><div id="stats" aria-label="Current simulation readings"></div></div>
 <div class="pane">
 <div aria-label="Campus flood map" id="view"></div>
-<div id="pin" hidden></div><nav aria-label="Map controls"><div class="tools"><button id="plan">2D</button><button class="on" id="orbit">3D</button><select aria-label="Map layer" id="layer"><option value="surface">Water surface</option><option id="gwOption" value="gw" disabled>Water table</option><option id="netOption" value="pipes" disabled>Pipe network</option><option value="flood">Flooded ≥ 5 cm</option><option value="map">All depths</option><option value="peak">Maximum depth</option><option value="change">Change vs baseline</option><option value="arrival">First arrival</option><option value="duration">Wet duration</option><option value="elevation">Ground height</option><option value="slope">Slope</option><option value="basins">Depressions</option><option value="catchment">Contributing area</option><option value="roads">Road depths</option><option value="contours">1 m contours</option><option value="terrain">Dry terrain</option></select></div>
+<div id="pin" hidden></div><nav aria-label="Map controls"><div class="tools"><button id="plan">2D</button><button class="on" id="orbit">3D</button><select aria-label="Map layer" id="layer"><option value="surface">Water surface</option><option disabled id="blockOption" value="blockage">Blocked − open depth</option><option id="gwOption" value="gw" disabled>Water table</option><option id="netOption" value="pipes" disabled>Pipe network</option><option value="flood">Flooded ≥ 5 cm</option><option value="map">All depths</option><option value="peak">Maximum depth</option><option value="change">Change vs baseline</option><option value="arrival">First arrival</option><option value="duration">Wet duration</option><option value="elevation">Ground height</option><option value="slope">Slope</option><option value="basins">Depressions</option><option value="catchment">Contributing area</option><option value="roads">Road depths</option><option value="contours">1 m contours</option><option value="terrain">Dry terrain</option></select></div>
 <div class="tools"><button id="flow" title="Estimated flow direction at saved depths">Flow</button><button id="rainFX" title="Illustrative rainfall during playback">Rain</button><button id="more" aria-expanded="false">Layers ▾</button></div>
 <div hidden="" id="layers"><select aria-label="Locate building or passage" class="" id="feature"><option value="">Locate feature…</option></select><button class="on" id="trees">Trees</button><button class="on" id="buildings">Buildings</button><button class="on" hidden="" id="photo">Campus image</button><label>Overlay opacity <input id="opacity" max="100" min="20" type="range" value="90"/></label></div>
 </nav>
@@ -123,6 +147,20 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <button aria-label="Previous frame" id="back">❮</button><button id="play">▶ Play</button><button aria-label="Next frame" id="forward">❯</button>
 <div class="grow"><div class="row"><span class="grow" id="stage"></span><strong id="time"></strong></div><input aria-label="Simulation time" id="seek" max="40" min="0" type="range" value="30"/></div><select aria-label="Speed" id="speed" title="Playback speed"><option>1×</option><option>2×</option><option>4×</option></select>
 </footer></div></main>
+<dialog id="study" aria-labelledby="studyTitle">
+<div class="row"><h2 class="grow" id="studyTitle">What changes when the outlet blocks?</h2><button id="studyClose">Close</button></div>
+<p>Four model runs use the same eight inlets, 20 mm of standing water and one minute of rain at 140 mm/h. The water table starts 1 or 100 cm below ground. Outfall capacity is 15 L/s when open and zero when blocked.</p>
+<div id="studyBody" hidden>
+<div class="row"><select aria-label="Comparison metric" id="studyMetric"></select><small>Solid lines · open　 Dashed · blocked</small></div>
+<svg id="studyChart" viewBox="0 0 734 192" role="img" aria-label="Four scenario time series. Values at the selected time appear in the table."></svg>
+<div class="row"><strong id="studyClock"></strong><input type="range" aria-label="Comparison time in half minutes" id="studyTime" min="0" max="12" value="12"></div>
+<p id="studyEffect" aria-live="polite"></p>
+<div style="overflow:auto"><table><thead><tr><th>Groundwater · outlet</th><th id="studyAt"></th><th>Peak m²</th><th>Exposure m²·min</th><th>Spill m³</th><th>Control peak m²</th></tr></thead><tbody id="studyRows"></tbody></table></div>
+<p class="muted">Select a row, then choose Map. Exposure integrates area at least 5 cm deep over six minutes. Spill is cumulative junction overflow. Overflow enters a single 1 m cell. Each control uses the same groundwater setting without inlets.</p>
+<details><summary>Assumptions and limits</summary><p>Illustrative stress test. Green-Ampt infiltration, specific yield 15%, external recharge 10 mm/h, 150 mm branches at 5‰ slope and a 1 m³ junction. The assumed network and initial water depths have no field calibration. Lines connect 30-second samples. Overlapping curves may look identical.</p></details>
+<footer><button id="studyCSV">Download four runs · CSV</button><button class="on" id="studyOpen">Map selection</button></footer>
+</div><p role="status" id="studyStatus"></p>
+</dialog>
 <dialog id="analysis"><div class="row"><strong class="grow" id="atitle"></strong><button id="printMap">Print</button><button id="aclose">Close</button></div><p id="explain"></p><canvas height="444" id="compare" width="1000"></canvas><p id="caption"></p></dialog><dialog id="audit">
 <div class="row"><strong class="grow">Where the grids disagree</strong><select aria-label="Reference storm" id="eventChoice"><option value="storm">15-minute storm</option><option value="pulse">1-minute pulse</option></select><button id="auditClose">Close</button></div>
 <p>Fixed 60 mm/h baseline at the 1 m grid's peak flooded area. Both runs use a 5 cm threshold. North is up.</p><div id="auditStats">Loading…</div>
