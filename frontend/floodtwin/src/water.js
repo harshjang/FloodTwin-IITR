@@ -1,9 +1,12 @@
 import * as T from 'three'
-export function makeSurface(terrain){
+export function makeSurface(terrain,light){
+ const roofMap=new T.DataTexture(light.roofs,500,222,T.RedFormat,T.FloatType)
+ const shadows=new T.DataTexture(light.shade,500,222,T.RedFormat)
+ roofMap.needsUpdate=shadows.needsUpdate=true
  const data=new Float32Array(500*222*4)
  const field=new T.DataTexture(data,500,222,T.RGBAFormat,T.FloatType)
  field.needsUpdate=true
- const uniforms={field:{value:field},clock:{value:0},rain:{value:0},alpha:{value:0}}
+ const uniforms={roofMap:{value:roofMap},shadows:{value:shadows},structures:{value:1},field:{value:field},clock:{value:0},rain:{value:0},alpha:{value:0}}
  const common=`
  uniform sampler2D field;
  uniform float alpha;
@@ -23,7 +26,8 @@ export function makeSurface(terrain){
    gl_Position=projectionMatrix*modelViewMatrix*vec4(wp,1.);
  }`,
  fragmentShader:common+`
- uniform float clock,rain;
+ uniform float clock,rain,structures;
+ uniform sampler2D roofMap,shadows;
  float hash(vec2 p){return fract(sin(dot(p,vec2(63.7,129.5)))*43758.5453);}
  void main(){
    float h=depthAt(wp.xz); if(h<.001)discard;
@@ -49,10 +53,28 @@ export function makeSurface(terrain){
    vec3 sky=mix(vec3(.20,.43,.51),vec3(.81,.94,1.),pow(1.-abs(dot(N,eye)),2.));
    float fresnel=.10+.86*pow(1.-max(dot(eye,N),0.),3.);
    vec3 water=mix(vec3(.045,.42,.49),vec3(.004,.067,.155),1.-exp(-h*13.));
-   float sun=pow(max(dot(reflect(-eye,N),normalize(vec3(-.31,.68,-.66))),0.),160.);
+   vec3 ray=reflect(-eye,N);
+   float shade=texture2D(shadows,p/vec2(500.,222.)).r*structures;
+   float sun=pow(max(dot(ray,normalize(vec3(-220.,420.,130.))),0.),200.);
+   // Approximate a reflected facade using the campus roof height raster.
+   if(structures>.5 && ray.y>0. && dist<300.){
+    for(int i=1;i<=18;i++){
+     float stepM=float(i)*1.25;
+     vec3 hit=wp+ray*stepM;
+     if(hit.x<0.||hit.x>=500.||hit.z<0.||hit.z>=222.)break;
+     float roof=texture2D(roofMap,hit.xz/vec2(500.,222.)).r;
+     if(roof>0. && roof>hit.y){
+      sky=mix(sky,vec3(.36,.34,.29)*(.55+.45*hit.y/roof),detail);
+      sun*=1.-detail;
+      break;
+     }
+    }
+   }
+   sun*=(1.-shade)*(1.-rain*.8);
+   sky=mix(sky,vec3(.52,.61,.65),rain*.32);
    float shore=1.-smoothstep(.001,.012,h);
    water=mix(water,vec3(.22,.39,.35),shore*.45);
-   vec3 col=mix(water,sky,fresnel)+vec3(.65,.75,.74)*sun+max(0.,ripple)*.24*detail;
+   vec3 col=mix(water*(1.-shade*.42),sky,fresnel)+vec3(.65,.75,.74)*sun+max(0.,ripple)*.24*detail;
    float opacity=.09+.78*(1.-exp(-h*34.))+.1*fresnel;
    gl_FragColor=vec4(col,opacity);
    #include <colorspace_fragment>
@@ -60,7 +82,7 @@ export function makeSurface(terrain){
  const surface=new T.Mesh(terrain.geometry,material)
  surface.name='Water surface';surface.renderOrder=2;surface.raycast=()=>{}
  terrain.add(surface)
- return {surface,frame(now,next,rain,flow){
+ return {surface,structures(on){uniforms.structures.value=on?1:0},frame(now,next,rain,flow){
    for(let i=0;i<now.length;i++){data[4*i]=now[i]*.0001;data[4*i+1]=next[i]*.0001;data[4*i+2]=flow?.[2*i]||0;data[4*i+3]=flow?.[2*i+1]||0}
    field.needsUpdate=true;uniforms.alpha.value=0;uniforms.rain.value=rain
  },tick(t,f){uniforms.clock.value=t*.001;uniforms.alpha.value=f}}

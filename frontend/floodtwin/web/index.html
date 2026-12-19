@@ -54,8 +54,16 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <label>Blocked inlet %<input id="clog" inputmode="decimal" max="100" min="0" type="number" value="0"/></label>
 <label>Boundary outflow %<input id="outlet" inputmode="decimal" max="100" min="0" type="number" value="100"/></label>
 <label>Initial water mm<input id="initial" inputmode="decimal" max="100" min="0" type="number" value="0"/></label>
-<label><input id="decay" type="checkbox"/> Declining infiltration</label>
-<small>Uniform initial water. Optional infiltration falls toward 25% as water enters soil. These parameters are assumptions.</small>
+<label>After rain<select id="recovery"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
+<small>Longer recovery periods take more time to simulate.</small>
+<label>Tailwater mm<input id="tail" type="number" min="0" max="500" value="0"/></label>
+<small>Outside water depth above each edge cell. Outflow stops below this depth. No reverse flow.</small>
+<label><input type="checkbox" id="shared"/> Limit combined inlet flow</label>
+<label id="trunkRow" hidden>Shared limit L/s<input id="trunk" type="number" min="0" max="2000" value="20"/></label>
+<small>Hypothetical shared outlet for proposed inlets. Zero closes it.</small>
+<label>Infiltration<select id="soilModel"><option value="fixed">Constant</option><option value="decay">Declining</option><option value="green">Green-Ampt</option></select></label>
+<label id="suctionRow" hidden>Suction × deficit mm<input id="suction" type="number" min="0" max="150" value="20"/></label>
+<small id="soilNote">Uses the selected soil condition throughout the storm.</small>
 <hr/><button id="forecast">Get 6-hour forecast</button><small id="weatherNote">Regional rain via <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a>. No automatic requests.</small>
 <p>Rainfall series</p><small>CSV with interval end minute and mm/h. Example below. A loaded series overrides rate, minutes and pattern.</small>
 <input accept=".csv,text/csv" aria-label="Import rainfall CSV" id="fileRain" type="file"/><textarea aria-label="Rain series" id="series" maxlength="20000" placeholder="15,30
@@ -73,7 +81,7 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <h2>Impact at this time</h2><div id="bar"><div></div></div>
 <p class="muted" id="delta"></p>
 <div class="muted" id="peak"></div>
-<section hidden="" id="science"><p id="summaryLine"></p><button id="focus">Compare peak maps</button><button id="basin">Upstream area</button><button id="terrainProfile">Terrain profile</button>
+<section hidden="" id="science"><p id="summaryLine"></p><p id="recoveryNote"></p><button id="focus">Compare peak maps</button><button id="basin">Upstream area</button><button id="terrainProfile">Terrain profile</button>
 <details><summary>Hotspots, roads &amp; buildings</summary><select aria-label="Exposure type" id="kind"><option value="wet">Flooded clusters</option><option value="street">Road patches</option><option value="building">Building surroundings</option></select><small id="rankHint"></small><div id="rank"></div><button id="geo">GeoJSON ↓</button><button id="tiff">Peak GeoTIFF ↓</button><button id="difference">Change GeoTIFF ↓</button></details>
 <details id="trace"><summary>Depth at selected point</summary><canvas height="130" id="hydro" width="500"></canvas><small id="history"></small></details>
 <details><summary>Project cost estimates</summary><small>Enter local estimates in ₹. These assumptions are separate from the credit budget.</small><label>Per inlet<input id="ri" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Per m² pavement<input id="rp" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Per m³ storage<input id="rt" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Budget ₹<input id="rb" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><div id="rupees"></div></details>

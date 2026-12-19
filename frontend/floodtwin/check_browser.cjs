@@ -50,7 +50,20 @@ async function check(){
  assert.equal(a.rain_m3,b.rain_m3)
  assert(a.infiltration_m3 < b.infiltration_m3)
  assert([a,b].every(x=>Math.abs(x.residual_m3)<1e-5))
- console.log('Infiltration sensitivity passed')
+ for(const cfg of [{tail:-1},{recovery:90},{trunk:-1},{green:true,decay:true}])assert((await test(cfg)).error)
+ const trial=await test({mask:1,pipe:true,green:true,suction:20,tail:500,trunk:.5,initial:10,recovery:15})
+ assert(!trial.error,trial.error)
+ const series=trial.run.metrics
+ assert.equal(series.at(-1).time_s,960)
+ assert(series[0].drain_m3>0&&series[0].infiltration_m3>0)
+ let last=0,t=0
+ for(const row of series){
+  assert(Math.abs(row.residual_m3)<1e-5)
+  assert(row.drain_m3-last<=.0005*(row.time_s-t)+1e-9)
+  if(row.max_depth_m<.4&&t===0)assert.equal(row.boundary_m3,0)
+  t=row.time_s;last=row.drain_m3
+ }
+ console.log('Infiltration, tailwater, shared discharge and recession checks passed')
  console.log('Passed dry, budget and plan checks. Maximum frame difference (0.1 mm units)',delta)
 }
 check().catch(e=>{console.error(e);process.exitCode=1})

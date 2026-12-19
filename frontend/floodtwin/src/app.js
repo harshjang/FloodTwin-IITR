@@ -1,3 +1,5 @@
+import {daylight,tintWater} from './daylight.js'
+let lightMap,waterFrame
 import {cpuView} from './cpu-view.js'
 import {compareObserved,samples,assess} from './observations.js'
 import drainage from './drainage.json'
@@ -33,7 +35,7 @@ function rasterRenderer(){
     photoPixels=g.getImageData(0,0,off.width,off.height)
    }
    camera.updateMatrixWorld()
-   cpu.render(ctx,camera,$('photo').classList.contains('on')?photoPixels:null,interior,buf,$('buildings').classList.contains('on'),markers)
+   cpu.render(ctx,camera,$('photo').classList.contains('on')?photoPixels:null,interior,buf,$('buildings').classList.contains('on'),markers,$('trees').classList.contains('on'))
    return
   }
   if(!ready){
@@ -79,16 +81,25 @@ catch{
  flat=true;gl=rasterRenderer()
  for(const id of ['trees','buildings','feature'])$(id).style.display='none'
  $('layer').value='flood'
- $('layer').querySelector('option[value=surface]').disabled=true
+
  document.querySelector('.tag').textContent='2D campus · Research model';$('orbit').title='Load 3D campus using software rendering'
 }
 gl.setPixelRatio(Math.min(devicePixelRatio,1.5));host.append(gl.domElement)
-scene.background=new T.Color(0xe2eae9)
+scene.background=new T.Color(0xe1eaeb)
 const sun=new T.DirectionalLight(0xfff4de,1.75);sun.position.set(-220,420,130);scene.add(sun,new T.HemisphereLight(0xffffff,0xc4d0d0,1.9))
 let camera,ctrl,terrain,root,ground,sites,active,baseline,depth,probe=-1,seq=0,timer,down,dirty=true
 const buf=new Uint8Array(500*222*4),tex=new T.DataTexture(buf,500,222)
 tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true
 const draw=()=>{dirty=true}
+if(!flat){
+ sun.target.position.set(250,0,111);scene.add(sun.target);sun.position.set(30,420,241)
+ gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap
+ gl.shadowMap.autoUpdate=false
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+ Object.assign(sun.shadow.camera,{left:-303,right:303,bottom:-300,top:300,near:50,far:940})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.normalBias=.12;sun.shadow.bias=-.00012
+}
 function render(now=0){
  if(timer&&waves?.surface.visible&&now-lastTick>32){
   const blend=timer?Math.min(1,(now-lastFrame)*parseInt($('speed').value)/500):0
@@ -119,6 +130,7 @@ function view(plan){
  if(flat&&!cpu)plan=true
  if(flat){
   document.querySelector('.tag').textContent=plan?'2D campus · Research model':'3D campus · Software rendering'
+  $('trees').style.display=plan?'none':''
   $('buildings').style.display=plan?'none':''
   $('feature').style.display=plan?'none':''
  }
@@ -127,6 +139,7 @@ function view(plan){
  if(plan){camera.up.set(0,0,-1);camera.position.set(250,600,111)}
  else{let k=Math.max(1,1.94*host.clientHeight/host.clientWidth);camera.position.set(250+45*k,292*k,111+380*k)}
  ctrl=new OrbitControls(camera,gl.domElement);ctrl.target.set(250,3,111);ctrl.maxPolarAngle=plan?Math.PI:1.48;ctrl.enableRotate=!plan;ctrl.minDistance=4;ctrl.maxDistance=2200;ctrl.maxZoom=45;ctrl.minZoom=.45;ctrl.addEventListener('change',draw);ctrl.update();resize()
+ if(flat&&active&&waves?.surface.visible)update()
  $('plan').classList.toggle('on',plan);$('orbit').classList.toggle('on',!plan)
 }
 let interior,domain,groups={},profileStart=-1,forecastSource='',direction,comparison,forecastText=''
@@ -342,16 +355,16 @@ $('observed').onchange=async e=>{
   $('errors').onclick=()=>save(run.summary.name+'-errors.csv',new Blob(['easting,northing,minute,depth_cm,sample_seconds,model_cm,error_cm\n'+rows.map(row=>row.join(',')).join('\n')],{type:'text/csv'}))
  }catch(err){$('scores').textContent=err.message}
 }
-const settingIds=['storm','rate','minutes','pattern','soil','capacity','depth','extra','budget','clog','outlet','initial','series','diameter','gradient']
+const settingIds=['storm','rate','minutes','pattern','soil','capacity','depth','extra','budget','clog','outlet','initial','series','diameter','gradient','recovery','tail','trunk','soilModel','suction']
 $('saveRun').onclick=()=>{
- try{localStorage.setItem('ft-scenario4',JSON.stringify({values:settingIds.map(id=>$(id).value),points,mask:maskNow(),pipe:$('pipe').checked,decay:$('decay').checked}));$('saved').textContent='Settings saved on this device.'}catch{$('saved').textContent='Device storage unavailable.'}
+ try{localStorage.setItem('ft-scenario4',JSON.stringify({values:settingIds.map(id=>$(id).value),points,mask:maskNow(),pipe:$('pipe').checked,shared:$('shared').checked}));$('saved').textContent='Settings saved on this device.'}catch{$('saved').textContent='Device storage unavailable.'}
 }
 $('recall').onclick=()=>{
  try{
   const cfg=JSON.parse(localStorage.getItem('ft-scenario4'))
   locate(cfg.points,eligible,road,15)
-  settingIds.forEach((id,i)=>$(id).value=cfg.values[i])
-  $('pipe').checked=!!cfg.pipe;$('decay').checked=cfg.decay;points=cfg.points;boxes.forEach(b=>b.checked=!!(cfg.mask&+b.value))
+  settingIds.forEach((id,i)=>$(id).value=cfg.values[i]??['5','0','20',cfg.decay?'decay':'fixed','20'][i-15])
+  $('pipe').checked=!!cfg.pipe;$('shared').checked=!!cfg.shared;soilControls();points=cfg.points;boxes.forEach(b=>b.checked=!!(cfg.mask&+b.value))
   forecastText='';$('weatherNote').textContent='Restored values are saved scenarios.';syncPoints()
   $('saved').textContent=customMode()?'Settings restored. Run comparison to compute.':'Settings restored.'
  }catch{$('saved').textContent='No usable saved settings.'}
@@ -389,9 +402,11 @@ $('orbit').onclick=async()=>{
   try{
    const model=await new GLTFLoader().loadAsync('campus.glb')
    root=model.scene
-   cpu=cpuView(root)
+   lightMap=daylight(root,ground);cpu=cpuView(root,lightMap)
    setupFeatures()
-   $('buildings').onclick=()=>toggle('buildings')
+   $('trees').classList.remove('on')
+   $('trees').onclick=()=>{toggle('trees');draw()}
+   $('buildings').onclick=()=>{toggle('buildings');update()}
   }catch(e){$('inspect').textContent='3D unavailable. '+e.message;return}
   finally{loading3D=false;$('loading').classList.add('hidden')}
  }
@@ -523,7 +538,7 @@ async function load(initial=false){
  if(depth.length!==111000*(r.metrics.length+1))throw Error('Incomplete depth frames')
  let fraction=initial?.75:+seek.value/+seek.max
  seek.max=r.metrics.length;seek.value=initial?30:Math.round(fraction*r.metrics.length)
- $('desc').textContent=custom?fmt(r.summary.rate)+' mm/h · '+r.summary.duration/60+' min + 5 min recession':era?'10 July 2026 · 20–21 UTC. Regional reanalysis, dry start. Upgrades switch as a group.':'15 min rain + 5 min recession. Hypothetical storm on dry ground.'
+ $('desc').textContent=custom?fmt(r.summary.rate)+' mm/h · '+r.summary.duration/60+' min + '+r.summary.recession/60+' min recession':era?'10 July 2026 · 20–21 UTC. Regional reanalysis, dry start. Upgrades switch as a group.':'15 min rain + 5 min recession. Hypothetical storm on dry ground.'
  fields=derived(depth,111000,r.metrics);quote()
  if(domain){
   $('science').hidden=false
@@ -533,10 +548,20 @@ async function load(initial=false){
   $('summaryLine').textContent=fmt(r.summary.rate*r.summary.duration/3600)+' mm total rain · '+groups.building.length+' building surroundings reached 5 cm'
   
  }
+ $('recoveryNote').textContent=recoveryText(r)
  $('difference').disabled=!mask
  $('planNote').textContent=label(mask)+' · '+fmt(r.summary.peak)+' m² peak'+(mask?' · '+fmt(r.summary.peak-b.summary.peak)+' m² vs baseline':'')
  $('peak').textContent='Peak area '+fmt(r.summary.peak)+' m² · Max depth '+fmt(r.summary.maximum*100)+' cm'
  showSites(mask);update();$('loading').classList.add('hidden')
+}
+function recoveryText(run){
+ const {peak,duration,recession}=run.summary
+ if(!peak)return 'No area reached 5 cm.'
+ const post=run.metrics.filter(m=>m.time_s>=duration)
+ const last=post.findLastIndex(m=>m.wet_area_m2>peak*.1)
+ const hit=post[last+1]
+ if(!hit)return 'Area ≥5 cm still exceeded 10% of peak after '+fmt(recession/60)+' min of recovery.'
+ return 'Area ≥5 cm fell to ≤10% of peak '+(hit.time_s===duration?'by rain end.':'by '+fmt((hit.time_s-duration)/60)+' min after rain.')
 }
 function update(){
  if(!active)return
@@ -587,7 +612,7 @@ function update(){
   }
  }
  const key=$('legend')
- key.innerHTML=tool?'Green · eligible　 Orange · placed':mode==='surface'?'Surface · true depth / click to measure':mode==='terrain'?'Source terrain':mode==='elevation'?'Ground · blue 211 m to gold 220 m':mode==='arrival'||mode==='duration'?'≥ 5 cm · blue 0 to gold '+(active.summary.duration+active.summary.recession)/60+' min':mapLegend
+ key.innerHTML=tool?'Green · eligible　 Orange · placed':mode==='surface'?(flat?'Depth shading · ≥1 mm · click to measure':'Water surface · ≥1 mm · click to measure'):mode==='terrain'?'Source terrain':mode==='elevation'?'Ground · blue 211 m to gold 220 m':mode==='arrival'||mode==='duration'?'≥ 5 cm · blue 0 to gold '+(active.summary.duration+active.summary.recession)/60+' min':mapLegend
  if(layers[mode]&&!tool)key.textContent=layers[mode][2]
  if(!tool&&mode==='change')key.innerHTML=active.summary.mask?'<i style="background:#009fb2"></i>Lower peak <i style="background:#de4a16"></i>Higher peak · changes ≥ 1 mm':'Choose a measure to see peak depth changes'
  if(!tool&&mode==='flood')key.innerHTML='Depth (cm) <i style="background:#184cc6"></i>5–15 <i style="background:#7829b5"></i>15+'
@@ -598,7 +623,8 @@ function update(){
   for(const j of basinCells)buf.set([236,145,35,213],j*4)
   key.textContent='Orange · static D4 upstream footprint '+fmt(basinCells.length)+' m²'
  }
- const opacity=+$('opacity').value/100
+ if(flat&&waves.surface.visible)waves.tick(lastFrame,0)
+ const opacity=mode==='surface'?1:+$('opacity').value/100
  for(let j=3;j<buf.length;j+=4)buf[j]=Math.round(buf[j]*opacity)
  graph($('chart'),baseline,active,k)
  tex.needsUpdate=true;draw()
@@ -649,7 +675,14 @@ $('play').onclick=()=>{
 $('speed').onchange=()=>{if(timer){stop();$('play').click()}}
 function changed(){if(customMode())$('progress').textContent='';customKey='';computed=null;load().catch(fail)}
 $('storm').onchange=()=>{if(!customMode())$('tool').value=0;changed()}
-$('custom').oninput=changed
+function soilControls(){
+ const model=$('soilModel').value
+ $('trunkRow').hidden=!$('shared').checked
+ $('suctionRow').hidden=model!=='green'
+ $('soilNote').textContent=({fixed:'Uses the selected soil condition throughout the storm.',decay:'Capacity declines towards 25% with cumulative infiltration.',green:'Assumed suction head times initial moisture deficit. Absorption slows as the soil wets. The soil setting scales conductivity.'})[model]
+}
+soilControls()
+$('custom').oninput=()=>{soilControls();changed()}
 async function post(url,cfg){
  let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)})
  let obj=await r.json();if(!r.ok)throw Error(obj.error||'Launch with RUN.cmd');return obj
@@ -660,7 +693,9 @@ $('run').onclick=async()=>{
  const cfg={points,budget:budget(),pattern:+$('pattern').value,soil:+$('soil').value,mask:boxes.reduce((v,b)=>v+(b.checked?+b.value:0),0)}
  for(let id of ['rate','minutes','capacity','depth','extra'])cfg[id]=Number($(id).value)
  if(inBrowser){
-  Object.assign(cfg,{pipe:$('pipe').checked,diameter:+$('diameter').value,gradient:+$('gradient').value,decay:$('decay').checked,clog:+$('clog').value,outlet:+$('outlet').value,initial:+$('initial').value})
+  Object.assign(cfg,{pipe:$('pipe').checked,diameter:+$('diameter').value,gradient:+$('gradient').value,decay:$('soilModel').value==='decay',
+   green:$('soilModel').value==='green',suction:$('soilModel').value==='green'?+$('suction').value:20,recovery:+$('recovery').value,
+   tail:+$('tail').value,trunk:$('shared').checked?+$('trunk').value:null,clog:+$('clog').value,outlet:+$('outlet').value,initial:+$('initial').value})
   if($('series').value.trim()){
    try{cfg.series=series($('series').value)}catch(e){$('progress').textContent=e.message;return}
    cfg.source=$('series').value===forecastText?forecastSource:'User series'
@@ -674,7 +709,7 @@ $('run').onclick=async()=>{
   $('tool').value=0;update();fields.forEach(e=>e.disabled=true)
   if(inBrowser){
    for(const field of document.querySelectorAll('#custom input[type=number]')){
-    if(cfg.series&&['rate','minutes'].includes(field.id))continue
+    if(field.closest('[hidden]')||cfg.series&&['rate','minutes'].includes(field.id))continue
     if(!field.value||!Number.isInteger(+field.value)||+field.value<+field.min||+field.value>+field.max)throw Error('Check '+field.parentNode.textContent.trim()+' limits and enter a whole number.')
    }
    job='runBrowser'
@@ -765,7 +800,8 @@ $('review').onclick=()=>{
  $('report').innerHTML='<h2>'+title+' / '+a.duration/60+' min rain</h2><p>Selected plan · '+label(a.mask)+' · '+fmt(a.credits)+' credits. '+fmt(b.peak-a.peak)+' m² reduction in peak area relative to baseline.</p><table><thead><tr><th>Measures</th><th>Credits</th><th>Peak m²</th><th>Max cm</th><th>Peak m³</th></tr></thead><tbody>'+options.map(x=>'<tr style="background:'+(x.name===a.name?'#dcf2e9':x.credits>budget()?'#fff3df':'white')+'"><td>'+label(x.mask)+'</td><td>'+fmt(x.credits)+'</td><td>'+fmt(x.peak)+'</td><td>'+fmt(x.maximum*100)+'</td><td>'+fmt(x.volume)+'</td></tr>').join('')+'</tbody></table><p class=compact>Green marks the displayed run. Amber alternatives exceed '+budget()+' credits. Costs are illustrative. Each peak is taken independently across saved output times.</p><h2>Uncertainty · 15-minute test only</h2><p>Changing one assumption at a time gave '+fmt(Math.min(...range))+'–'+fmt(Math.max(...range))+' m² peak flooded area. This is a sensitivity range.</p><p class=compact>'+Object.entries(catalog.sensitivity).map(([k,v])=>k+' '+fmt(v)+' m²').join(' · ')+'</p><p class=warn>1 m vs 0.5 m peak area differs by 0.38% on the 15-minute test, but 169% on the 1-minute pulse. No field calibration. Wet cells are counted at 5 cm. This model cannot establish safe routes or engineering design levels.</p>'
  if(a.name.startsWith('run')){
   const note=document.createElement('p')
-  note.textContent=(a.source||'Custom rainfall')+' · '+(a.initial||0)+' mm initial water · '+(a.clog||0)+'% blockage · '+(a.outlet??100)+'% outflow · '+(a.decay?'declining':'constant')+' infiltration'+(a.pipe?' · full pipe capacity '+fmt(a.pipeLimitLs)+' L/s per inlet':'')
+  note.textContent=(a.source||'Custom rainfall')+' · '+(a.initial||0)+' mm initial water · '+(a.clog||0)+'% blockage · '+(a.outlet??100)+'% outflow · '+(a.green?'Green-Ampt ('+a.suction+' mm)':a.decay?'declining':'constant')+' infiltration'+(a.pipe?' · full pipe capacity '+fmt(a.pipeLimitLs)+' L/s per inlet':'')
+  note.textContent+=' · '+(a.tail||0)+' mm tailwater'+(a.trunk!=null?' · '+a.trunk+' L/s shared limit':'')+' · '+recoveryText(active)
   $('report').prepend(note)
  }
  const tableNote=document.createElement('p')
@@ -779,7 +815,7 @@ $('review').onclick=()=>{
  }
  $('results').showModal()
 }
-$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.2',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
+$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.3',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
 $('snapshot').onclick=()=>{gl.render(scene,camera);gl.domElement.toBlob(b=>save(active.summary.name+'-'+seek.value+'.png',b))}
 function setupFeatures(){
  const features=[]
@@ -806,14 +842,24 @@ async function init(){
  ground=new Float32Array(g);sites=locations
  if(flat){
   interior=new Uint8Array(await read('interior.bin',true))
-  waves={surface:{visible:false},tick(){},frame(){}}
+  waves={surface:{visible:false},tick(now,f){
+   if(!this.surface.visible||!waterFrame)return
+   const {current,next,rain,flow}=waterFrame
+   tintWater(buf,current,next,f,flow,camera.isPerspectiveCamera&&$('buildings').classList.contains('on')?lightMap:null,now*.001,rain)
+  },frame(current,next,rain,flow){waterFrame={current,next,rain,flow}}}
   await load(true)
   return
  }
  root=model.scene;scene.add(root)
  setupFeatures()
- terrain=root.getObjectByName('terrain');shade(terrain,new Uint8Array(await read("interior.bin",true)));waves=makeSurface(terrain)
- for(const key of ['trees','buildings'])$(key).onclick=()=>{const on=$(key).classList.toggle('on');root.traverse(o=>{if(key==='trees'?o.name==='Vegetation':/^bldg_|^Link_/.test(o.name))o.visible=on});draw()}
+ terrain=root.getObjectByName('terrain');shade(terrain,new Uint8Array(await read("interior.bin",true)));lightMap=daylight(root,ground)
+ waves=makeSurface(terrain,lightMap)
+ terrain.receiveShadow=true
+ root.traverse(o=>{if(o.isMesh&&/^(bldg_|Link_|Building_returns)/.test(o.name))o.castShadow=o.receiveShadow=true})
+ gl.shadowMap.needsUpdate=true
+ for(const key of ['trees','buildings'])$(key).onclick=()=>{const on=$(key).classList.toggle('on');root.traverse(o=>{if(key==='trees'?o.name==='Vegetation':/^(bldg_|Link_|Building_returns)/.test(o.name))o.visible=on})
+ if(key==='buildings'){waves.structures(on);gl.shadowMap.needsUpdate=true}
+ draw()}
  draw();await load(true)
 }
 agreement(read,save)
