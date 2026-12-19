@@ -106,3 +106,11 @@ Circular branches store intercepted water. The slope drop and local water depth 
 New browser runs pack net face transfers into display vectors. stream.js traces short paths through connected wet cells. The shader and projected cues use interval mean spill rates. Peak rates, first onset, head and per-cell cumulative volumes appear in individual CSV exports. The paired CSV includes interval rate and head. Hardware acceleration enables the water shader. Software 3D uses ground shading.
 
 After building the app and static data run node check_subsurface.cjs, node check_comparison.mjs and node check_flow.mjs. The comparison build writes v46-cases.json and v46-case0.dat through v46-case3.dat. Each gzip archive contains two uint16 depth stacks followed by byte water-table and byte flow stacks. Rebuild these together whenever the worker or domain changes.
+
+## Version 5.0
+
+Use #lab for matched outlet maps, an eight-corner uncertainty experiment and numerical checks. Use #wave for the dynamic-wave higher-intake replay. The existing #spill example still uses storage routing.
+
+The custom worker accepts independent momentum and dynamic flags. Dynamic requires a network. Routing uses 1D Saint-Venant finite volumes on area-equivalent box branches with a pressure slot, stage exchange with a single junction and subcycling. Local inertia is a reduced momentum approximation. See web/guide.html#waves for equations, numerical assumptions, scenario values, sources and limitations. Signed branch_ID_ls reports interval mean net delivery in L/s, while backflow_m3 accumulates gross internal reversals. Branch markers show interval direction. Projected links are schematic.
+
+After bundling the client and rebuilding the domain, static_build.py invokes the comparison builder, check_waves.cjs, build_waves.cjs, build_stress.cjs and check_lab.mjs in order. The wave builder runs up to four Node processes. Retain v46 archives as controls. Run node check_subsurface.cjs, node check_comparison.mjs and node check_flow.mjs for regression coverage. The three map archives and sensitivity outputs must be regenerated whenever the grid, settings or worker change. See src/lab.js for plots and CSV construction.

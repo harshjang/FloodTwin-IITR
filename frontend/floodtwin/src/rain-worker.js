@@ -1,3 +1,60 @@
+// Local inertial surface discharge at a 1 m face. Prior discharge is the
+// actual donor-limited transfer. Semi-implicit Manning friction.
+function inertial(q,width,n,h,dh,dt){
+ const u=q/width
+ return width*(u+9.81*h*dh*dt)/(1+9.81*dt*n*n*Math.abs(u)/(h*h*Math.cbrt(h)))
+}
+// Saint-Venant finite volumes on equal-area box branches. A narrow vertical
+// slot above the crown represents pressure. Pressure integral per unit density.
+function pressure(A,F,B,S,D){
+ const extra=Math.max(0,A-F),wet=A-extra
+ return 9.81*(.5*wet*wet/B+extra*(F+.5*extra)/S)
+}
+function wavePipe(length,D,grade,maxDx=5,manning=.013){
+ const F=Math.PI*D*D/4,B=F/D,S=9.81*F/225
+ const m=Math.max(2,Math.ceil(length/maxDx)),dx=length/m
+ const A=new Float64Array(m),Q=A.slice(),fa=new Float64Array(m+1),fq=fa.slice()
+ const depth=x=>x<=F?x/B:D+(x-F)/S
+ const area=h=>h<=D?h*B:F+(h-D)*S
+ const u=(a,q)=>a>1e-9?q/a:0
+ const speed=(a,q)=>Math.abs(u(a,q))+Math.sqrt(9.81*a/(a<F?B:S))
+ let reverse=0,net=0
+ return {A,Q,dx,F,depth,area,
+  room(){return Math.max(0,(F-A[0])*dx)},
+  add(x){A[0]+=x/dx},
+  volume(){let v=0;for(const a of A)v+=a*dx;return v},
+  limit(head){
+   let c=Math.max(15,speed(area(head),0))
+   for(let j=0;j<m;j++)c=Math.max(c,speed(A[j],Q[j]))
+   return .38*dx/c
+  },
+  step(dt,head,available){
+   // Closed upstream wall. Downstream boundary is a stage reservoir.
+   fa[0]=0;fq[0]=pressure(A[0],F,B,S,D)
+   for(let j=1;j<=m;j++){
+    const l=A[j-1],r=j<m?A[j]:area(head),ql=Q[j-1],qr=j<m?Q[j]:0
+    const c=Math.max(speed(l,ql),speed(r,qr))
+    fa[j]=.5*(ql+qr-c*(r-l))
+    fq[j]=.5*(ql*u(l,ql)+qr*u(r,qr)+pressure(l,F,B,S,D)+pressure(r,F,B,S,D)-c*(qr-ql))
+   }
+   if(fa[m]*dt < -available)fa[m]=-available/dt
+   for(let j=0;j<m;j++){
+    const a=A[j]+dt/dx*(fa[j]-fa[j+1])
+    if(!Number.isFinite(a)||a < -1e-10)throw Error('Pipe step unstable. Reduce the slope or loading.')
+    let q=Q[j]+dt/dx*(fq[j]-fq[j+1])+9.81*A[j]*grade*dt
+    A[j]=Math.max(0,a)
+    const radius=a<F?a/(B+2*a/B):D/4
+    Q[j]=a<=1e-9?0:2*q/(1+Math.sqrt(1+4*dt*9.81*manning**2*Math.abs(q)/(a*radius**(4/3))))
+   }
+   const dv=fa[m]*dt
+   reverse+=Math.max(0,-dv);net+=dv
+   return dv
+  },
+  read(span){
+   const r={reverse,ls:net*1000/span};net=0;return r
+  }
+ }
+}
 // Scenario-only subsurface models. All volumes in cubic metres, lengths in metres.
 function groundwater(cfg,cells,count,a,z,left,right,faces,inf,frames,record){
  const sy=cfg.yieldPct/100,initial=cfg.tableCm/100,rate=cfg.recharge/3600000
@@ -52,7 +109,7 @@ function underground(cfg,inlets,z,section,full,a,east,south){
  const hub=inlets.reduce((x,y)=>z[x]<=z[y]?x:y)
  const branches=inlets.map(i=>{
   const length=Math.max(5,Math.hypot(i%W-hub%W,Math.floor(i/W)-Math.floor(hub/W)))
-  return {i,length,capacity:length*section,volume:0}
+  return {i,length,capacity:length*section,volume:0,wave:cfg.dynamic?wavePipe(length,cfg.diameter/1000,cfg.gradient/1000):null}
  })
  const slots=new Map(branches.map(b=>[b.i,b]))
  // A hypothetical finite grate and its open apron. No diagonal transport.
@@ -67,14 +124,36 @@ function underground(cfg,inlets,z,section,full,a,east,south){
   hub,links:branches.map(({i,length,capacity})=>({i,length,capacity})),apron:apron.map(r=>r.i),
   admit(i,request){
    if(i===hub&&sump>=cfg.sump)return 0
-   const b=slots.get(i),take=Math.min(request,Math.max(0,b.capacity-b.volume))
+   const b=slots.get(i)
+   if(b.wave){
+    const x=Math.min(request,b.wave.room())
+    b.wave.add(x);return x
+   }
+   const take=Math.min(request,Math.max(0,b.capacity-b.volume))
    b.volume+=take
    return take
   },
   advance(dt,v){
+   if(!cfg.dynamic)return this.step(dt,v)
+   let left=dt
+   for(let sub=0;left>1e-10;sub++){
+    if(sub>2000)throw Error('Pipe time step collapsed')
+    const head=cfg.diameter/1000*Math.min(1,sump/cfg.sump)+Math.max(0,sump-cfg.sump)/shaft
+    let ds=left
+    for(const b of branches)ds=Math.min(ds,b.wave.limit(head))
+    this.step(ds,v,head);left-=ds
+   }
+   for(const b of branches)b.volume=b.wave.volume()
+  },
+  step(dt,v,stage){
    elapsed+=dt
    const excess=Math.max(0,sump-cfg.sump)/shaft
-   for(const b of branches){
+   if(cfg.dynamic){
+    // Share the available reverse-flow volume independently of branch order.
+    const share=sump/branches.length
+    for(const b of branches)sump+=b.wave.step(dt,stage,share)
+    sump=Math.max(0,sump)
+   }else for(const b of branches){
     const fall=Math.max(.001,b.length*cfg.gradient/1000)
     const drive=Math.max(0,fall+v[b.i]/a[b.i]-excess)
     const rate=full*Math.min(1,Math.sqrt(drive/fall))
@@ -100,8 +179,17 @@ function underground(cfg,inlets,z,section,full,a,east,south){
   },
   sample(){
    const avg=(spill-prev)*1000/(elapsed-prevTime)
+   const extra={}
+   if(cfg.dynamic){
+    extra.backflow_m3=0
+    for(const b of branches){
+     const x=b.wave.read(elapsed-prevTime)
+     extra.backflow_m3+=x.reverse
+     extra['branch_'+b.i+'_ls']=x.ls
+    }
+   }
    prev=spill;prevTime=elapsed
-   return {pipe_storage_m3:branches.reduce((s,b)=>s+b.volume,0),junction_m3:sump,
+   return {...extra,pipe_storage_m3:branches.reduce((s,b)=>s+b.volume,0),junction_m3:sump,
     excess_head_m:Math.max(0,sump-cfg.sump)/shaft,spill_mean_ls:avg,spill_peak_ls:peak,first_spill_s:first,
     surcharge_m3:spill,outfall_m3:discharged,...Object.fromEntries(apron.map(r=>['spill_'+r.i+'_m3',r.received])),
     ...Object.fromEntries(branches.map(b=>['fill_'+b.i+'_pct',100*b.volume/b.capacity]))}
@@ -148,7 +236,7 @@ function simulate(cfg,domain,mask,record){
   if(mask&1&&drains[i]){drain[i]=Math.min(capacity/1000,(cfg.pipe||cfg.network)?full:Infinity)*available;credits+=5}
   if(mask&4)cap[i]=tanks[i]*depth*a[i]
   credits+=paved*.05+cap[i]*2
-  n[i]=Math.fround(n[i]+paved*.009)
+  n[i]=Math.fround((n[i]+paved*.009)*(cfg.roughScale??1))
   inf[i]=a[i]*Math.fround(soilRate[i]+paved*extra)*[1.75,1,.25][soil]*(cfg.infiltrationScale??1)/3600000
   rain[i]=catchment[i]/3600000*(cfg.series?1:rate)
  }
@@ -156,9 +244,11 @@ function simulate(cfg,domain,mask,record){
  // Store each shared face once. Limit flux using both open cell areas.
  const left=new Int32Array(2*N),right=left.slice()
  const weights=new Float64Array(2*N),limits=weights.slice(),sill=weights.slice(),flux=weights.slice()
+ const widths=weights.slice(),resistance=weights.slice()
  let faces=0
  function face(i,j,width){
   if(!width||!(a[j]>0))return
+  widths[faces]=width;resistance[faces]=.5*(n[i]+n[j])
   left[faces]=i;right[faces]=j
   weights[faces]=2*width/(n[i]+n[j])
   limits[faces]=.24/(1/a[i]+1/a[j])
@@ -214,7 +304,7 @@ function simulate(cfg,domain,mask,record){
     const i=cells[k]
     peak=Math.max(peak,(v[i]+rain[i]*factor*dt)/a[i])
    }
-   dt=Math.min(dt,.45/Math.sqrt(9.81*peak))
+   dt=Math.min(dt,(cfg.momentum?.32:.45)/Math.sqrt(9.81*peak))
    // Allocate simultaneous requests proportionally, independent of inlet order.
    if(shared){
     let demand=0
@@ -251,6 +341,15 @@ function simulate(cfg,domain,mask,record){
     const i=left[f],j=right[f],h=Math.max(eta[i],eta[j])-sill[f]
     if(h<1e-8){flux[f]=0;continue}
     const delta=eta[i]-eta[j],s=Math.abs(delta)
+    if(cfg.momentum){
+     // Small cut cells require extra damping. Bound face speed by the
+     // local gravity-wave speed and limit storage removal below.
+     const bound=widths[f]*h*Math.sqrt(9.81*h)
+     const q=inertial(flux[f],widths[f],resistance[f],h,delta,dt)
+     flux[f]=Math.min(bound,Math.max(-bound,q))
+     out[flux[f]<0?j:i]+=Math.abs(flux[f])
+     continue
+    }
     const q=Math.min(weights[f]*h*Math.cbrt(h*h)*Math.sqrt(s),limits[f]*s/dt)
     flux[f]=delta<0?-q:q
     out[delta<0?j:i]+=q
@@ -262,6 +361,7 @@ function simulate(cfg,domain,mask,record){
    }
    for(let f=0;f<faces;f++){
     const i=left[f],j=right[f],q=flux[f],dv=q*out[q<0?j:i]
+    if(cfg.momentum)flux[f]=dv/dt
     v[i]-=dv;v[j]+=dv
     if(flow){
      const vec=j===i+1?fx:fz
@@ -323,6 +423,7 @@ self.onmessage=async({data:cfg})=>{
   function bounded(v,min,max){return Number.isFinite(v)&&v>=min&&v<=max}
   if(cfg.aquifer&&(!bounded(cfg.tableCm,0,250)||!bounded(cfg.yieldPct,5,40)||!bounded(cfg.recharge,0,25)))throw Error('Check groundwater settings')
   if(cfg.network&&(!(cfg.mask&1)||!bounded(cfg.sump,.1,100)||!bounded(cfg.outfall,0,500)||!bounded(cfg.diameter,50,2000)||!bounded(cfg.gradient,.1,100)))throw Error('Select stormwater inlets and check underground pipe settings')
+  if(cfg.dynamic&&!cfg.network)throw Error('Select a pipe network first')
   const response=await fetch('domain.dat')
   if(!response.ok)throw Error('Could not load campus grid')
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()

@@ -82,10 +82,11 @@ export function motion(host){
      ctx.lineWidth=3;ctx.stroke()
      ctx.beginPath();ctx.arc(...start,5,0,2*Math.PI)
      ctx.fillStyle=ctx.strokeStyle;ctx.fill();ctx.strokeStyle='#142f3e';ctx.lineWidth=1.5;ctx.stroke()
-     if(playing&&pct>.01){
-      const u=(t/2000+i*.19)%1
+     const q=m['branch_'+i+'_ls']
+     if(playing&&pct>.01&&(q==null||Math.abs(q)>.01)){
+      const phase=(t/2000+i*.19)%1,u=q<0?1-phase:phase
       ctx.beginPath();ctx.arc(start[0]+u*(dest[0]-start[0]),start[1]+u*(dest[1]-start[1]),2.6,0,2*Math.PI)
-      ctx.fillStyle='white';ctx.fill()
+      ctx.fillStyle=q<0?'#ffbc75':'white';ctx.fill()
      }
     }
     const [x,y]=dest

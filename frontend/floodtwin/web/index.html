@@ -52,10 +52,119 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 #guidance button{margin-top:10px}#guidance{max-width:calc(100% - 24px)}
 #jumpSpill{margin-bottom:5px}#spillRead{font-variant-numeric:tabular-nums}
 #demoSpill{background:#006a72;color:#fff}
+:root{--head:64px;--a:#066654;--ink:#152f30;--muted:#526764;--line:#d7e0dc;--light:#e3f2ec;--paper:#fdfefc;--shadow:0 2px 4px #0c2e2420,0 6px 18px #173a2d0d,0 0 0 1px #132f2417}
+body{font-family:Inter,"Segoe UI",Arial,sans-serif;background:#f5f7f4}
+header{background:#102e2a;gap:10px;padding:0 22px}
+header>svg{margin:0;width:34px}
+header strong{letter-spacing:-.8px;font-size:22px}
+header .campus{border-color:#42645b;color:#c1d7ce;font-size:14px}
+header .tag{color:#c1d7ce}
+header button{border-color:#48655f;border-radius:5px}
+header button:hover:enabled{background:#294e44}
+#openLab,#openLab:hover:enabled{background:#c9ee9d;color:#143829;border-color:transparent;font-weight:650}
+#openLab:hover:enabled{background:#defaba}
+#openLab:disabled{opacity:.65}
+#export{border:0}
+button,select,input,textarea{border-color:#c7d3cd;border-radius:5px}
+button,select{transition:background .12s,border-color .12s}
+button:enabled:hover,select:hover{background:#ecf4ef;border-color:#92ada2}
+:focus-visible{outline:3px solid #d89042;outline-offset:2px}
+aside{width:336px}
+.tabs{background:#f3f6f3;padding:0 16px;gap:10px;height:52px}
+.tabs button{font-weight:600}
+.tabs [aria-pressed=true]{color:var(--a);border-color:var(--a)}
+.eyebrow,#panel h2{font-size:11px;text-transform:uppercase;letter-spacing:1.35px;font-weight:700;color:#4d655f}
+#panel h2{margin:18px 0 8px}
+#panel h2 button{font-size:12px;letter-spacing:normal}
+#storm{font-weight:650;font-size:14px;height:41px;background-color:#fff;border-color:#a4b8ae}
+#desc{line-height:1.45;font-size:13px;margin:9px 0 12px}
+#compareDrain{background:#e8f4ed;color:#13614e;border:1px solid #c2ded0;min-height:36px;margin-bottom:0}
+#compareDrain:hover:enabled{background:#d6ebdf}
+#options{border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#options label{padding:10px 11px;background:white;font-size:13px;min-height:39px}
+#options label+label{border-top:1px solid #e4ebe7}
+#options label:hover{background:#f5f7f3}
+#options label:has(:checked){background:#e7f4ec;color:#114c40;font-weight:600}
+#options small{color:#54736a;font-size:11px}
+#options input{width:16px;height:16px;margin:0}
+#best{background:#153e35;color:white;border-color:transparent}
+#best:hover:enabled{background:#066654}
+#chart{height:86px}
+#panel details{border-top:1px solid var(--line);padding-top:10px}
+#panel summary{color:#274e43;font-weight:600}
+#panel summary:hover{text-decoration:underline;text-underline-offset:3px}
+.scroll{scrollbar-color:#bdcec4 transparent}
+#analysisPane button{margin:3px 1px}
+#analysisPane p{line-height:1.55}
+#underground{border-left:3px solid #368669;background:#eef6f0;padding:1px 12px 12px;margin-top:16px}
+#underground p{font-size:13px}
+#spillRead{color:#81471c}
+#runbar{position:sticky;bottom:0;background:var(--paper);padding:9px 0;border-top:1px solid var(--line);z-index:1}
+#progress{margin:5px 0}
+.readings{padding:12px 20px;background:#fff}
+#stats div{color:#4f6660;font-size:12px;line-height:1.3}
+#stats b{font-weight:600;letter-spacing:-.8px;font-size:clamp(19px,1.7vw,26px)}
+#stats div:first-child b{color:#07624f}
+#stats b small{color:#657a72}
+.pane{background-color:#e3eae6;background-image:linear-gradient(#6c948515 1px,transparent 1px),linear-gradient(90deg,#6c948515 1px,transparent 1px);background-size:32px 32px}
+.tools,.mapright>*,#layers,.float{border-radius:6px}
+.tools{padding:4px}
+#layer{font-weight:600}
+#legend i{border-radius:2px}
+#probe{background:#112e29ed}
+footer{padding:13px 20px;background:#fcfdfb}
+#stage:before{color:#ce6626}
+#play{min-width:80px}
+#stage,#time{font-variant-numeric:tabular-nums}
+dialog{padding:24px 28px;border-radius:10px}
+dialog::backdrop{background:#061e1b91}
+#lab{width:min(94vw,840px);font-size:14px;line-height:1.5}
+#lab h2{margin:2px 0;font-size:27px;letter-spacing:-1px}
+#lab h3{margin:8px 0;font-size:17px}
+#lab p{font-size:13px;color:#485f59}
+#lab .row{flex-wrap:wrap}
+#lab select{width:auto;max-width:100%}
+#lab a{color:var(--a)}
+.switches{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-top:12px}
+.switches button{border:0;border-radius:0;background:none;color:#50665d;padding:9px 0;border-bottom:3px solid transparent}
+.switches button[aria-pressed=true]{color:var(--a);border-color:var(--a)}
+#labStatus:empty{display:none}
+#labPlot svg{display:block;width:100%;font-size:12px;fill:#3f5d52;margin:8px 0 14px}
+.scrollTable{overflow:auto}
+#lab table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+#lab :is(th,td){padding:7px;text-align:right;border-bottom:1px solid #dae5df}
+#lab th{font-size:12px;color:#415e54;background:#eef3ef}
+#lab :is(th,td):first-child{text-align:left}
+#lab tbody tr:hover{background:#f3f7f5}
+#lab .bottom{border-top:1px solid var(--line);padding-top:14px;margin-top:17px;font-size:13px}
+#rangeLab{display:flex;align-items:center;gap:15px;background:#eef6ef;padding:12px 16px;margin:10px 0 16px}
+#rangeLab strong{font-size:20px;letter-spacing:-.6px;color:#125f49}
+.effect{display:grid;grid-template-columns:165px 1fr 70px;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.effect i{background:#e9efeb;height:9px}
+.effect b{display:block;height:100%}
+.effect strong{text-align:right}
+@media(max-width:1100px){header .tag{display:none}.readings{padding:10px}#stats div{padding-inline:10px}}
+@media(min-width:851px) and (max-width:1050px){aside{width:292px}}
+@media(max-width:850px){#panel{width:min(355px,100%)}#stats b{font-size:17px}.readings{padding:10px 12px}header .campus{display:none}header{padding:0 12px}}
+@media(max-width:635px){:root{--head:54px}header{gap:5px;padding:0 9px}header>svg{width:24px}header strong{font-size:17px}header button{padding:5px 8px;min-height:34px;font-size:12px}#openLab span{display:none}#stats div{padding:0 5px;font-size:11px}#stats b{font-size:15px}#stats b small{font-size:11px}footer{padding:10px 8px}#play{min-width:57px}dialog{padding:15px}#lab .eyebrow{font-size:9px;letter-spacing:.6px}#lab h2{font-size:21px}.switches{gap:13px}.switches button{font-size:12px}#labPlot svg{font-size:14px}.effect{grid-template-columns:142px 1fr 56px;font-size:12px}#rangeLab strong{font-size:16px}#rangeLab{padding:8px}#lab :is(th,td){padding:6px 4px}#lab .bottom{font-size:12px}}
+@media(max-width:390px){header>svg{display:none}#stats b{font-size:13px}header button{padding-inline:5px}#stats div{font-size:10px}}
+#waveReplay{display:flex;width:100%;padding:10px 12px;gap:12px;justify-content:flex-start;margin:9px 0 0;background-color:#153f36;background-image:repeating-radial-gradient(ellipse 85px 60px at 104% 25%,transparent 0 7px,#72b49f38 8px 8.6px,transparent 9px 12px);background-size:34% 100%;background-repeat:no-repeat;background-position:right;border:0;color:#fff;text-align:left}
+#waveReplay:hover:enabled{background-color:#215644}
+#waveReplay small{display:block;color:#c3e3d1;font-weight:400;letter-spacing:.2px;margin-top:3px}
+#returnStudy{width:100%;margin-top:7px}
+.jumpTools{display:flex;gap:2px;margin-top:14px}
+.jumpTools button{flex:1;font-size:12px;padding:5px}
+#pipeType{color:#0d5b48;font-weight:600}
+#panel details[open]{background:#f1f6f2;padding:12px;margin:8px -7px;border-radius:5px}
+#lab details{margin-top:8px}
+.stressBanner{background:#eef5f1;padding:10px 14px;margin-top:14px;border-radius:6px}
+#custom label{gap:8px}
+#lab .switches{position:sticky;top:-24px;background:white;z-index:1}
+@media(max-width:635px){#lab .switches{top:-15px}#labPlot{overflow:auto}#labPlot svg{min-width:520px}}
 </style></head>
 <body>
-<header><svg fill="none" height="36" stroke-linejoin="round" stroke-width="2.5" viewbox="0 0 36 36" width="36"><path d="M2 14L18 5L34 14L18 23Z" stroke="#79e3e1"></path><path d="M2 20L18 29L34 20M2 26L18 35L34 26" stroke="#38b9e8"></path></svg><strong>FloodTwin</strong><span class="campus">IIT Roorkee</span><div class="grow"></div><span class="tag">Local · Research build</span>
-<button id="tour">Guide</button><button id="review"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M4 20V4h16v16zM8 15v-3m4 3V8m4 7v-5"></path></svg> Results</button>
+<header><svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#caf299" stroke-width="2.4" stroke-linecap="round"><path d="M3 12Q10 3 18 10T33 8M3 19Q10 10 18 17T33 15M3 26Q10 17 18 24T33 22"/><circle cx="29" cy="29" r="2" fill="#faf5cd" stroke="none"/></svg><strong>FloodTwin</strong><span class="campus">IIT Roorkee</span><div class="grow"></div><span class="tag">Local · Research build</span>
+<button id="openLab" hidden disabled aria-label="Hydraulics lab"><span>Hydraulics</span> Lab</button><button id="tour">Guide</button><button id="review"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M4 20V4h16v16zM8 15v-3m4 3V8m4 7v-5"></path></svg> Results</button>
 <button id="export"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"></path></svg> CSV</button></header>
 <main>
 <aside aria-label="Simulation settings" id="panel">
@@ -64,9 +173,11 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <section id="setupPane"><h2>Rainfall</h2><select aria-label="Storm" id="storm"><option value="design">Test storm · 60 mm/h</option><option value="era">July 2026 · ERA5 replay</option><option value="custom">Custom solver</option></select>
 <p class="muted" id="desc"></p>
 <button hidden id="compareDrain">Compare drainage scenarios <span>↗</span></button>
+<button hidden id="waveReplay"><svg aria-hidden="true" viewBox="0 0 34 34" width="32" height="32"><circle cx="17" cy="17" r="15" fill="none" stroke="#9dd0ad"/><path d="M14 10L24 17L14 24Z" fill="#d2efaf"/></svg><span>Watch pipe overflow<small>Dynamic wave　/　¼ speed</small></span></button>
 <button hidden id="returnStudy">Restore previous setup</button>
 <div hidden id="studyNote"><p class="muted" id="pairHint"></p><button id="locateChange">Find largest change</button> <button id="pairTif">Δ GeoTIFF</button></div>
 <div class="hidden" id="custom"><small class="note">Choose measures below. Variable storms alternate between 0.5× and 1.5× the mean (up to 100 mm/h).</small>
+<div id="modelChoice" hidden><select id="momentum" aria-label="Surface routing"><option value="0">Surface · Diffusive wave</option><option value="1">Surface · Local inertia</option></select><small>Local inertia retains momentum between steps. Longer runs may take several minutes.</small></div>
 <label>Rain mm/h<input id="rate" inputmode="decimal" max="150" min="0" type="number" value="60"/></label>
 <label>Minutes<input id="minutes" inputmode="decimal" max="60" min="1" type="number" value="1"/></label>
 <label>Inlet L/s<input id="capacity" inputmode="decimal" max="30" min="1" type="number" value="8"/></label>
@@ -84,6 +195,8 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <small>External recharge continues after rain. A shallow water table can reduce absorption and cause seepage.</small></div>
 <label><input type="checkbox" id="network"/> Route through pipes</label>
 <div hidden id="networkFields">
+<select id="dynamic" aria-label="Pipe routing"><option value="0">Pipes · Storage routing</option><option value="1">Pipes · Dynamic wave</option></select>
+<small>Dynamic mode uses equivalent box sections and supports reverse flow. Experimental.</small>
 <label>Junction storage m³<input id="sump" type="number" min="1" max="100" value="2"></label>
 <label>Outfall L/s<input id="outfall" type="number" min="0" max="500" value="15"></label>
 <small>Uses proposed stormwater inlets. Each pipe leads to the lowest inlet. Set outfall to zero to test a blockage. Pipe diameter and slope are under Drainage.</small></div>
@@ -119,19 +232,20 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <div class="runbar" hidden="" id="runbar"><button class="on" id="run">Simulate</button><button disabled="" id="cancel">Cancel</button><p class="muted" id="progress" role="status"></p></div>
 </section>
 <section hidden="" id="analysisPane">
-<section id="underground" hidden><h2>Below ground · scenario</h2><p id="gwRead"></p><p id="pipeRead"></p><p class="muted" id="spillRead"></p><button id="jumpSpill" class="on">Replay overflow · ¼×</button><button id="showGW">Water table</button><button id="showNet">Pipe network</button><button id="gwTif">Water table GeoTIFF</button><button id="pipeGeo">Pipe scenario GeoJSON</button></section><h2>Impact at this time</h2><div id="bar"><div></div></div>
+<div class="jumpTools"><button data-to="hotspots">Hotspots</button><button data-to="fieldCheck">Field check</button><button data-to="balance">Balance</button></div>
+<section id="underground" hidden><h2>Below ground · scenario</h2><p id="gwRead"></p><p id="pipeType"></p><p id="pipeRead"></p><p class="muted" id="spillRead"></p><button id="jumpSpill" class="on">Replay overflow · ¼×</button><button id="showGW">Water table</button><button id="showNet">Pipe network</button><button id="gwTif">Water table GeoTIFF</button><button id="pipeGeo">Pipe scenario GeoJSON</button></section><h2>Impact at this time</h2><div id="bar"><div></div></div>
 <p class="muted" id="delta"></p>
 <div class="muted" id="peak"></div>
 <section hidden="" id="science"><p id="summaryLine"></p><p id="recoveryNote"></p><button id="focus">Compare peak maps</button><button id="basin">Upstream area</button><button id="terrainProfile">Terrain profile</button>
-<details><summary>Hotspots, roads &amp; buildings</summary><select aria-label="Exposure type" id="kind"><option value="wet">Flooded clusters</option><option value="street">Road patches</option><option value="building">Building surroundings</option></select><small id="rankHint"></small><div id="rank"></div><button id="geo">GeoJSON ↓</button><button id="tiff">Peak GeoTIFF ↓</button><button id="difference">Change GeoTIFF ↓</button></details>
+<details id="hotspots"><summary>Hotspots, roads &amp; buildings</summary><select aria-label="Exposure type" id="kind"><option value="wet">Flooded clusters</option><option value="street">Road patches</option><option value="building">Building surroundings</option></select><small id="rankHint"></small><div id="rank"></div><button id="geo">GeoJSON ↓</button><button id="tiff">Peak GeoTIFF ↓</button><button id="difference">Change GeoTIFF ↓</button></details>
 <details id="trace"><summary>Depth at selected point</summary><canvas height="130" id="hydro" width="500"></canvas><small id="history"></small></details>
 <details><summary>Project cost estimates</summary><small>Enter local estimates in ₹. These assumptions are separate from the credit budget.</small><label>Per inlet<input id="ri" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Per m² pavement<input id="rp" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Per m³ storage<input id="rt" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Budget ₹<input id="rb" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><div id="rupees"></div></details>
-<details><summary>Check field observations</summary><small>Use measurements from this same storm. Enter UTM 43N metres, elapsed minutes and depth in cm. Values are matched to the nearest saved time and processed on this device.</small><button id="template">CSV template</button><input type="file" accept=".csv" id="observed" aria-label="Field observations"><small id="scores" role="status"></small><button id="errors" hidden>Export errors</button>
+<details id="fieldCheck"><summary>Check field observations</summary><small>Use measurements from this same storm. Enter UTM 43N metres, elapsed minutes and depth in cm. Values are matched to the nearest saved time and processed on this device.</small><button id="template">CSV template</button><input type="file" accept=".csv" id="observed" aria-label="Field observations"><small id="scores" role="status"></small><button id="errors" hidden>Export errors</button>
 <small>For infiltration testing, run Custom rainfall with all measures cleared, then import observations from four or more 25 m blocks.</small>
 <div hidden id="fitting"><strong>Check infiltration</strong><small>Test 0.5×, 1× and 1.5× soil capacity. Every fourth occupied block in map order is held out. Two extra simulations run locally.</small>
 <button id="fit">Test infiltration</button><button id="stopFit" hidden>Stop</button>
-<small id="fitResult" role="status"></small><button id="fitExport" hidden>Save comparison</button></div></details><button id="suggest">Suggest inlet sites</button><small id="suggestion"></small><button id="saveRun">Save settings</button><button id="recall">Restore settings</button><small id="saved"></small></section><details><summary>Water balance · m³</summary><div id="ledger"></div></details><button id="grid">Check grid sensitivity</button></section>
-<section class="trend"><p id="stamp" style="margin:14px 0 -10px"></p><h2>Flooded area <small>≥ 5 cm</small></h2><canvas height="144" id="chart" title="Click to move to that time" aria-label="Flooded area over time" width="560"></canvas><div class="keys"><span>Selected plan</span><span>Baseline</span></div>
+<small id="fitResult" role="status"></small><button id="fitExport" hidden>Save comparison</button></div></details><button id="suggest">Suggest inlet sites</button><small id="suggestion"></small><button id="saveRun">Save settings</button><button id="recall">Restore settings</button><small id="saved"></small></section><details id="balance"><summary>Water balance · m³</summary><div id="ledger"></div></details><button id="grid">Check grid sensitivity</button></section>
+<section class="trend"><small id="modelStamp" style="display:block;margin-top:12px;color:var(--a);font-weight:600"></small><p id="stamp" style="margin:14px 0 -10px"></p><h2>Flooded area <small>≥ 5 cm</small></h2><canvas height="144" id="chart" title="Click to move to that time" aria-label="Flooded area over time" width="560"></canvas><div class="keys"><span>Selected plan</span><span>Baseline</span></div>
 <p id="planNote"></p></section>
 <div class="limits"><a href="guide.html" target="_blank" rel="noopener">Walkthrough &amp; methods ↗</a><details><summary>Sources and assumptions</summary><p class="muted">Project GLB · 500 × 222 m · UTM 43N. The height datum, building edges, roads and drainage assumptions need survey checks. ERA5 via Open-Meteo supplies the regional 10 July 2026 replay. The 60 mm/h event and four drainage comparisons are hypothetical. In custom runs, groundwater and pipe routing are optional. Traces use simulated transfers when available and reconstructed gradients on legacy storms. Rain and foam are visual cues. <a href="guide.html#sources" target="_blank" rel="noopener">Sources and methods ↗</a></p></details><p>Research model · No field calibration</p></div>
 </div></aside>
@@ -151,6 +265,36 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <button aria-label="Previous frame" id="back">❮</button><button id="play">▶ Play</button><button aria-label="Next frame" id="forward">❯</button>
 <div class="grow"><div class="row"><span class="grow" id="stage"></span><strong id="time"></strong></div><input aria-label="Simulation time" id="seek" max="40" min="0" type="range" value="30"/></div><select aria-label="Speed" id="speed" title="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
 </footer></div></main>
+<dialog id="lab" aria-labelledby="labTitle">
+<div class="row"><div class="grow"><small class="eyebrow">IIT Roorkee　 /　 01:00 rain + 05:00 recovery</small><h2 id="labTitle">Hydraulics lab</h2></div><button id="labClose">Close</button></div>
+<div class="switches"><button id="pairLab" aria-pressed="true">Routing</button><button id="uncLab" aria-pressed="false">Uncertainty</button><button id="benchLab" aria-pressed="false">Benchmarks</button></div>
+<p id="labStatus" role="status"></p>
+<div id="labContent" hidden>
+<div id="experiment">
+<p>140 mm/h for 60 s · 20 mm initial water · groundwater 1 cm below grade · eight proposed inlets · 150 mm branches · 1 m³ junction. All cases use the same campus grid.</p>
+<section id="pairPanel">
+<div class="row"><h3 class="grow">Outlet response</h3><select id="labMetric" aria-label="Compare time series"><option value="junction_m3">Junction storage (m³)</option><option value="pipe_storage_m3">In branches (m³)</option><option value="surcharge_m3">Overflow (m³)</option><option value="wet_area_m2">Flooded area (m²)</option><option value="drain_m3">Inlet capture (m³)</option></select></div>
+<div id="labPlot"></div>
+<div class="scrollTable"><table><thead><tr><th>Routing</th><th>Outlet</th><th>Peak area</th><th>Overflow</th><th>Reverse volume</th></tr></thead><tbody id="pairRows"></tbody></table></div>
+<p>Wave runs combine local-inertial surface flow with dynamic pipes. Reference runs combine diffusive flow with storage routing. Both settings change together. A dash means reverse flow is unavailable. Branch reversal is internal and can occur without surface overflow.</p>
+<div class="row"><button class="on" id="mapBlocked">Map blocked outlet</button><button id="mapOpen">Map open outlet</button></div>
+<details><summary>Separate surface and pipe effects</summary><p>Hold the outlet blocked. Move down a column to change the surface solver, or across a row to change the pipe solver. Each cell shows peak area and total overflow.</p><div class="scrollTable"><table><thead><tr><th>Surface</th><th>Storage pipes</th><th>Dynamic pipes</th></tr></thead><tbody id="factorRows"></tbody></table></div></details>
+<div class="row stressBanner"><div class="grow"><b>Higher intake stress test</b><br><small>20 L/s per inlet · 20‰ slope · blocked outlet</small></div><button id="testReplay">Replay overflow</button></div>
+</section>
+<section id="uncPanel" hidden>
+<div class="row"><h3 class="grow">Eight scenario corners</h3><select id="uncMetric" aria-label="Sensitivity outcome"><option value="peak">Peak flooded area (m²)</option><option value="backflow_m3">Reverse volume (m³)</option><option value="surcharge_m3">Overflow (m³)</option><option value="drain_m3">Inlet capture (m³)</option><option value="seepage_m3">Seepage (m³)</option></select></div>
+<div id="rangeLab"></div><div id="effectsLab"></div>
+<p>Each bar shows the change in the mean from the low to the high input, averaging over the other two inputs. These are assumed ranges. The minimum and maximum bound these eight runs only. Interactions can cancel in the averages.</p>
+<div class="scrollTable"><table><thead><tr><th>Infiltration</th><th>Roughness</th><th>Outfall L/s</th><th id="uncName">Outcome</th></tr></thead><tbody id="uncRows"></tbody></table></div>
+</section>
+</div>
+<section id="benchPanel" hidden>
+<h3 id="benchTitle"></h3><p>Analytical and conservation checks run at build time. Error is absolute. Tolerances are numerical test thresholds. These checks cannot establish campus accuracy.</p>
+<div class="scrollTable"><table><thead><tr><th>Test</th><th>Model</th><th>Reference</th><th>Error</th><th>Limit</th><th>Unit</th></tr></thead><tbody id="benchRows"></tbody></table></div>
+<p id="resLab"></p><p>At the initial dam location the frictionless Ritter solution gives 4/9 of the upstream depth. Compare the 5 m and 0.5 m grids to see the effect of numerical diffusion.</p>
+</section>
+<div class="row bottom"><a href="guide.html#waves" target="_blank" rel="noopener">Methods &amp; limitations ↗</a><div class="grow"></div><button id="labCSV">Export CSV</button></div>
+</div></dialog>
 <dialog id="study" aria-labelledby="studyTitle">
 <div class="row"><h2 class="grow" id="studyTitle">What changes when the outlet blocks?</h2><button id="studyClose">Close</button></div>
 <p>Four model runs use the same eight inlets, 20 mm of standing water and one minute of rain at 140 mm/h. The water table starts 1 or 100 cm below ground. Outfall capacity is 15 L/s when open and zero when blocked.</p>

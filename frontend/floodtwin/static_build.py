@@ -89,3 +89,5 @@ with (web/'campus.glb').open('rb') as glb:
 import subprocess
 subprocess.run(['node','build_comparison.cjs'],check=True)
 copyfile(web/'guide.html',dest/'guide.html')
+for script in ['check_waves.cjs','build_waves.cjs','build_stress.cjs','check_lab.mjs']:
+ subprocess.run(['node',script],check=True)
