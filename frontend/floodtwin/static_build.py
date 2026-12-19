@@ -88,3 +88,4 @@ with (web/'campus.glb').open('rb') as glb:
 # Recompute the four replay cases whenever the domain or solver is rebuilt.
 import subprocess
 subprocess.run(['node','build_comparison.cjs'],check=True)
+copyfile(web/'guide.html',dest/'guide.html')

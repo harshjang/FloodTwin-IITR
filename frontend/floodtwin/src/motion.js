@@ -1,10 +1,13 @@
+import {traces} from './stream.js'
 import {Vector3} from 'three'
 export function motion(host){
  const c=document.createElement('canvas'),ctx=c.getContext('2d'),v=new Vector3()
  c.style.cssText='position:absolute;inset:0;pointer-events:none;width:100%;height:100%'
  host.append(c)
- let pipes=null,arrows=[],rain=0,inlets=[]
- function frame(flow,h,z,intensity,drains,network=null){
+ let lines=[],surface=false,surge=null,pipes=null,arrows=[],rain=0,inlets=[]
+ function frame(flow,h,z,intensity,drains,network=null,water=false,grid=null,spill=null){
+  surface=water;surge=spill
+  lines=surface?traces(flow,h,z,grid):[]
   pipes=network
   inlets=drains
   arrows=[];rain=intensity
@@ -24,6 +27,42 @@ export function motion(host){
   const w=host.clientWidth,h=host.clientHeight
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   ctx.clearRect(0,0,w,h)
+  if(surface){
+   ctx.save()
+   ctx.lineCap='round'
+   for(const {points,seed,speed} of lines){
+    const phase=(seed+(playing?t*.001:0)*(.24+Math.min(1.6,Math.sqrt(speed)*3)))%1
+    const end=Math.floor(phase*(points.length-2))+1
+    const start=Math.max(0,end-4)
+    v.set(...points[start]).project(camera)
+    if(Math.abs(v.x)>1.1||Math.abs(v.y)>1.1||Math.abs(v.z)>1)continue
+    const x=(1+v.x)*w*.5,y=(1-v.y)*h*.5
+    ctx.beginPath();ctx.moveTo(x,y)
+    for(let j=start+1;j<=end;j++){
+     v.set(...points[j]).project(camera);ctx.lineTo((1+v.x)*w*.5,(1-v.y)*h*.5)
+    }
+    if(Math.hypot(x-(1+v.x)*w*.5,y-(1-v.y)*h*.5)<2)continue
+    ctx.globalAlpha=Math.sin(phase*Math.PI)*.64
+    ctx.strokeStyle='#dcfcff';ctx.lineWidth=1.3;ctx.stroke()
+   }
+   if(surge){
+    const {x,y,z,rate}=surge
+    ctx.globalAlpha=1
+    for(let ring=0;ring<3;ring++){
+     const f=(ring/3+(playing?t*.00075:0))%1
+     const radius=(.22+f*1.15)*Math.min(1,Math.sqrt(rate/2))
+     ctx.beginPath()
+     for(let j=0;j<=28;j++){
+      const theta=j*Math.PI/14
+      v.set(x+radius*Math.cos(theta),y+.015,z+radius*Math.sin(theta)).project(camera)
+      const px=(1+v.x)*w*.5,py=(1-v.y)*h*.5
+      if(j)ctx.lineTo(px,py);else ctx.moveTo(px,py)
+     }
+     ctx.lineWidth=1.6;ctx.strokeStyle='rgba(240,255,255,'+(.8*(1-f))+')';ctx.stroke()
+    }
+   }
+   ctx.restore()
+  }
   if(pipes){
    const {hub,links,m,previous,ground}=pipes
    const project=i=>{

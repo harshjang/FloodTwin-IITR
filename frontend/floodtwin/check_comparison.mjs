@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {pairedCSV,exposure,unpackCase,blockageDelta,locateChange} from './src/comparison.js'
 import {raster} from './src/science.js'
 import {fromArrayBuffer} from 'geotiff'
-const rows=JSON.parse(fs.readFileSync('dist/cases.json'))
+const rows=JSON.parse(fs.readFileSync('dist/v46-cases.json'))
 const csv=pairedCSV(rows).split('\n')
 assert.equal(csv.length,49)
 assert(csv.every(r=>r.split(',').length===csv[0].split(',').length&&!r.includes(',,')&&!r.includes('NaN')))
 assert.equal(exposure({summary:{start:{wet_area_m2:0}},metrics:[{time_s:60,wet_area_m2:10},{time_s:180,wet_area_m2:20}]}),35)
-const data=await Promise.all(rows.map(row=>unpackCase(row,fs.readFileSync('dist/case'+row.k+'.dat'))))
+const data=await Promise.all(rows.map(row=>unpackCase(row,fs.readFileSync('dist/v46-case'+row.k+'.dat'))))
 for(const i of [0,2]){
  const a=data[i],b=data[i+1]
  assert.deepEqual(new Uint16Array(a.reference),new Uint16Array(b.reference))

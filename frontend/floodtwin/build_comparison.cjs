@@ -21,11 +21,11 @@ async function build(k){
   delete x.summary.runtime
   assert.equal(x.metrics.length,12)
  }
- const bytes=Buffer.concat([buffer,reference,waterTable].map(b=>Buffer.from(b)))
- assert.equal(bytes.length,5*111000*13)
+ const bytes=Buffer.concat([buffer,reference,waterTable,ret.flow].map(b=>Buffer.from(b)))
+ assert.equal(bytes.length,6*111000*13)
  const packed=z.gzipSync(bytes,{level:6})
  assert.deepEqual(z.gunzipSync(packed),bytes)
- fs.writeFileSync('dist/case'+k+'.dat',packed)
+ fs.writeFileSync('dist/v46-case'+k+'.dat',packed)
  console.log(k,packed.length,run.summary.peak,run.metrics.at(-1).surcharge_m3,run.summary.residual)
  process.send({k,run,base})
 }
@@ -45,7 +45,7 @@ else {
     assert.deepEqual(rows[i].base.metrics,rows[i+1].base.metrics)
     assert.equal(rows[i+1].run.metrics.at(-1).outfall_m3,0)
    }
-   fs.writeFileSync('dist/cases.json',JSON.stringify(rows))
+   fs.writeFileSync('dist/v46-cases.json',JSON.stringify(rows))
    console.log('Paired controls match, all cases ready')
   })
  }

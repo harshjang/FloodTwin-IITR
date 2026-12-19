@@ -1,3 +1,5 @@
+import {decodeFlow} from './stream.js'
+let packedFlow=null
 import {setupComparison,blockageDelta,locateChange} from './comparison.js'
 import {daylight,tintWater} from './daylight.js'
 let lightMap,waterFrame,tableFrames
@@ -104,7 +106,7 @@ if(!flat){
 }
 function render(now=0){
  if(timer&&waves?.surface.visible&&now-lastTick>32){
-  const blend=timer?Math.min(1,(now-lastFrame)*parseInt($('speed').value)/500):0
+  const blend=timer?Math.min(1,(now-lastFrame)*Number($('speed').value)/500):0
   waves.tick(now,blend);lastTick=now;dirty=true
  }
  if(camera&&(dirty||timer)){
@@ -147,7 +149,15 @@ function view(plan){
 let interior,domain,groups={},profileStart=-1,forecastSource='',direction,comparison,forecastText=''
 const effects=motion(host)
 let tips=0,basinCells=null
-const guide=['Use Controls on smaller screens. Choose a rainfall scenario. The test storm supplies 15 mm over 15 minutes.','Move the timeline back and press Play. Flow estimates direction, and Rain shows intensity.','Select mitigation measures to compare against the same storm. Check the credit budget.','Open Analysis to compare maps, inspect hotspots or save a GIS file.','Use Check grid sensitivity to review uncertainty. Results are for research and require field calibration.']
+const guide=[
+ '1 / 7   Start with the 15-minute test storm. Blue and purple mark water at least 5 cm deep. Select Watch overflow for a separate blocked-outlet demonstration.',
+ '2 / 7   Choose 3D and Water surface. Drag to orbit, scroll to zoom and use Fit to reset. On a phone open Controls to reach the scenario settings.',
+ '3 / 7   Drag the time slider back and press Play. Choose ¼× to inspect flow. Rain and Flow show rainfall and direction cues.',
+ '4 / 7   Choose inlets, paving or storage. Find best plan checks affordable preset combinations. Compare drainage scenarios isolates the effect of outlet blockage.',
+ '5 / 7   For a new storm select Custom rainfall. Try Shallow groundwater and Route through pipes, then Simulate. Open Analysis to replay any spill.',
+ '6 / 7   Select a map point to read depth and its history. Analysis lists hotspots, road patches and building surroundings. Check grid sensitivity before interpreting results.',
+ '7 / 7   Use Results to print, CSV for time series and Analysis for GIS files. The walkthrough explains the assumptions, calculations and limits.'
+]
 function tip(i){tips=i;$('guidance').hidden=i>=guide.length;$('tip').textContent=guide[i]||''}
 $('tour').onclick=()=>tip(0)
 $('nextTip').onclick=()=>tip(tips+1)
@@ -539,9 +549,10 @@ async function load(initial=false){
  $('blockOption').disabled=!otherDepth
  $('studyNote').hidden=!otherDepth
  $('locateChange').disabled=$('pairTif').disabled=!domain
- if(otherDepth)$('pairHint').textContent='Stress test · '+r.summary.tableCm+' cm water table · '+(r.summary.outfall?'open':'blocked')+' outlet. The model puts all overflow into one 1 m cell. Local depth spikes depend on this assumption.'
+ if(otherDepth)$('pairHint').textContent='Stress test · '+r.summary.tableCm+' cm water table · '+(r.summary.outfall?'open':'blocked')+' outlet. Overflow follows local water levels and open edges. See Analysis to replay the spill.'
  else if($('layer').value==='blockage')$('layer').value='flood'
  $('compareDrain').hidden=!inBrowser
+ packedFlow=custom&&computed?.flow?new Uint8Array(computed.flow):null
  tableFrames=custom&&computed?.waterTable?new Uint8Array(computed.waterTable):null
  $('gwOption').disabled=$('gwTif').hidden=$('showGW').hidden=!tableFrames
  $('netOption').disabled=$('pipeGeo').hidden=$('showNet').hidden=!r.network
@@ -589,15 +600,17 @@ function update(){
  lastFrame=performance.now()
  const rate=active.summary.rate*(active.summary.pattern?(t<active.summary.duration/2?1.5:.5):1)
  const intensity=active.summary.series?.find(([end])=>end>t)?.[1]??(active.summary.pattern===2?2*active.summary.rate-rate:rate)
- direction=domain?currents(frame,domain,active.summary,active.summary.points?.length?locate(active.summary.points,eligible,road,active.summary.depth*100).used:null):null
+ direction=packedFlow?decodeFlow(packedFlow,k):domain?currents(frame,domain,active.summary,active.summary.points?.length?locate(active.summary.points,eligible,road,active.summary.depth*100).used:null):null
  const drains=[]
  const previous=active.metrics[k-2]||{}
  for(const key of Object.keys(m))if(key.startsWith('inlet_')&&m[key]>(previous[key]||0)){
   const i=Number(key.split('_')[1])
   drains.push([i%500+.5,ground[i]-211+frame[i]/10000+.15,Math.floor(i/500)+.5])
  }
- effects.frame(direction,frame,ground,t<active.summary.duration?intensity:0,drains,mode==='pipes'&&!tool&&active.network?{...active.network,m,previous,ground}:null)
- waves.frame(frame,next,t<active.summary.duration?Math.min(1,intensity/60):0,direction)
+ const hub=active.network?.hub
+ const spill=hub!=null&&m.spill_mean_ls>0?{x:hub%500+.5,y:ground[hub]-211+frame[hub]*.0001,z:Math.floor(hub/500)+.5,rate:m.spill_mean_ls}:null
+ effects.frame(direction,frame,ground,t<active.summary.duration?intensity:0,drains,mode==='pipes'&&!tool&&active.network?{...active.network,m,previous,ground}:null,waves.surface.visible,domain,spill)
+ waves.frame(frame,next,t<active.summary.duration?Math.min(1,intensity/60):0,direction,spill)
  paint(buf,(mode==="roads"||mode==="flood")?"map":mode,frame,ground,fields,active.metrics.at(-1).time_s,tool,eligible,zones)
  if(!tool&&mode==='blockage'&&otherDepth){
   const deltas=blockageDelta(depth,otherDepth,active.summary.outfall,k)
@@ -652,7 +665,7 @@ function update(){
  if(!tool&&mode==='flood')key.innerHTML='Depth (cm) <i style="background:#184cc6"></i>5–15 <i style="background:#7829b5"></i>15+'
  if(!tool&&mode==='contours')key.textContent='Ground contours · 1 m interval'
  if(!tool&&mode==='roads')key.innerHTML='Road ≥50% · '+mapLegend
- if($('flow').classList.contains('on'))key.append(' · Estimated direction'+(drains.length?' · Orange rings = inlet uptake':''))
+ if($('flow').classList.contains('on'))key.append((packedFlow?' · Simulated transfer direction':' · Estimated direction')+(drains.length?' · Orange rings = inlet uptake':''))
  if(basinCells&&!tool){
   for(const j of basinCells)buf.set([236,145,35,213],j*4)
   key.textContent='Orange · static D4 upstream footprint '+fmt(basinCells.length)+' m²'
@@ -670,6 +683,7 @@ function update(){
   else for(let i=0;i<111000;i++)if(damp[i])buf.set([16,39,41,damp[i]],4*i)
   if(damp.some(Boolean))key.append(' · dark ground = recently wet')
  }
+ if(spill&&waves.surface.visible)key.append(' · Overflow '+m.spill_mean_ls.toFixed(2)+' L/s interval mean')
  const opacity=mode==='surface'?1:+$('opacity').value/100
  for(let j=3;j<buf.length;j+=4)buf[j]=Math.round(buf[j]*opacity)
  graph($('chart'),baseline,active,k)
@@ -682,7 +696,10 @@ function update(){
  $('delta').textContent=fmt(pct)+'% of '+fmt(active.summary.area)+' m² · '+fmt((m.wet_area_m2||0)-(b.wet_area_m2||0))+' m² change from baseline'
  const volume=name=>(m[name+'_m3']||0).toFixed(3)
  $('gwRead').textContent=tableFrames?'Groundwater change '+volume('groundwater_change')+' m³ · seepage to surface '+volume('seepage')+' m³ · '+fmt(k?m.saturated_m2:active.summary.tableCm===0?active.summary.area:0)+' m² saturated':''
- $('pipeRead').textContent=active.network?active.network.links.length+' branches · pipes '+volume('pipe_storage')+' m³ · junction '+volume('junction')+' / '+active.summary.sump+' m³ · discharged '+volume('outfall')+' m³ · overflow '+volume('surcharge')+' m³':''
+ $('pipeRead').textContent=active.network?active.network.links.length+' branches · pipes '+volume('pipe_storage')+' m³ · junction '+volume('junction')+' m³ ('+active.summary.sump+' m³ to rim) · discharged '+volume('outfall')+' m³ · overflow '+volume('surcharge')+' m³':''
+ $('jumpSpill').hidden=!active.network
+ $('jumpSpill').disabled=!active.metrics.some(row=>row.spill_mean_ls>0)
+ $('spillRead').textContent=active.network?'Interval mean '+(m.spill_mean_ls||0).toFixed(2)+' L/s · peak so far '+(m.spill_peak_ls||0).toFixed(2)+' L/s · head over rim '+((m.excess_head_m||0)*100).toFixed(1)+' cm'+(m.first_spill_s>=0?' · first spill at '+m.first_spill_s.toFixed(1)+' s':' · no spill yet'):''
  $('ledger').innerHTML=['initial','rain','surface','infiltration',...(tableFrames?['recharge','groundwater_change','seepage']:[]),'boundary','drain',...(active.network?['pipe_storage','junction','outfall','surcharge']:[]),'storage','release','residual'].map(x=>x+'　'+(m[x+'_m3']||0).toFixed(3)).join('<br>')
  inspect()
 }
@@ -726,7 +743,7 @@ $('play').onclick=()=>{
  if(!active)return
  if(+seek.value===+seek.max)seek.value=0
  update();$('play').textContent='Ⅱ Pause'
- timer=setInterval(()=>{seek.value=+seek.value+1;update();if(seek.value===seek.max)stop()},500/parseInt($('speed').value))
+ timer=setInterval(()=>{seek.value=+seek.value+1;update();if(seek.value===seek.max)stop()},500/Number($('speed').value))
 }
 $('speed').onchange=()=>{if(timer){stop();$('play').click()}}
 function changed(){if(customMode())$('progress').textContent='';customKey='';computed=null;load().catch(fail)}
@@ -883,7 +900,7 @@ $('review').onclick=()=>{
  }
  $('results').showModal()
 }
-$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.5',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
+$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.6',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
 $('gwTif').onclick=()=>{
  const k=+seek.value,frame=tableFrames.subarray(k*111000,(k+1)*111000)
  const bytes=raster(Int32Array.from(frame,v=>(v-1)*200),frame,false,true)
@@ -921,6 +938,23 @@ function setupFeatures(){
  }
 }
 // Map an archived pair without losing the user's current scenario or layout.
+$('jumpSpill').onclick=async()=>{
+ const run=active,k=active.metrics.findIndex(m=>m.spill_mean_ls>0)
+ if(k<0)return
+ stop()
+ if(flat&&!cpu)await $('orbit').onclick()
+ if(active!==run)return
+ $('tool').value=0;basinCells=null;$('basin').textContent='Upstream area'
+ const i=active.network.hub
+ probe=-1;seek.value=k+1;$('layer').value='surface';$('speed').value='0.25'
+ view(flat&&!cpu)
+ ctrl.target.set(i%500+.5,ground[i]-211,Math.floor(i/500)+.5)
+ if(camera.isPerspectiveCamera)camera.position.set(ctrl.target.x+4,ctrl.target.y+13,ctrl.target.z+9)
+ else{camera.position.set(ctrl.target.x,600,ctrl.target.z);camera.zoom=14}
+ ctrl.update();camera.updateProjectionMatrix();update()
+ if(slim.matches)panel(false)
+ if(+seek.value<+seek.max)$('play').click()
+}
 $('locateChange').onclick=()=>{
  if(!otherDepth||!domain)return
  stop()
@@ -945,7 +979,7 @@ $('pairTif').onclick=()=>{
 let beforeStudy=null,otherDepth=null
 function snapshotForm(){
  return {values:settingIds.map(id=>$(id).value),checks:['pipe','shared','network','aquifer'].map(id=>$(id).checked),
-  points,zones,mask:maskNow(),customKey,computed,forecastText,forecastSource,weather:$('weatherNote').textContent,
+  points,zones,mask:maskNow(),customKey,computed,forecastText,forecastSource,speed:$('speed').value,weather:$('weatherNote').textContent,
   layer:$('layer').value,frame:+seek.value,progress:$('progress').textContent}
 }
 async function openStudy(data,peer,frame){
@@ -979,7 +1013,7 @@ $('returnStudy').onclick=async()=>{
  ;['pipe','shared','network','aquifer'].forEach((id,i)=>$(id).checked=saved.checks[i])
  boxes.forEach(b=>b.checked=!!(saved.mask&+b.value))
  ;({points,zones,customKey,computed,forecastText,forecastSource}=saved)
- $('weatherNote').textContent=saved.weather;$('progress').textContent=saved.progress
+ $('speed').value=saved.speed;$('weatherNote').textContent=saved.weather;$('progress').textContent=saved.progress
  $('hint').textContent=points.length?points.length+' restored positions.':'Using preset sites.'
  $('tool').value=0;soilControls()
  if(customMode()&&!customKey){
@@ -1022,4 +1056,24 @@ async function init(){
  draw();await load(true)
 }
 agreement(read,save)
-init().catch(fail)
+async function spillDemo(){
+ if(!active||job||fitWorker||loading3D)return
+ $('guidance').hidden=true;stop()
+ $('loading').textContent='Opening the blocked-outlet example…';$('loading').classList.remove('hidden')
+ try{
+  const {unpackCase}=await import('./comparison.js')
+  const rows=await read('v46-cases.json')
+  const [blocked,open]=await Promise.all([3,2].map(async i=>unpackCase(rows[i],await read('v46-case'+i+'.dat',true))))
+  await openStudy(blocked,new Uint16Array(open.buffer),0)
+  section(true)
+  await $('jumpSpill').onclick()
+ }catch(e){$('inspect').textContent='Replay unavailable. '+e.message}
+ finally{$('loading').classList.add('hidden')}
+}
+$('demoSpill').onclick=spillDemo
+init().then(()=>{
+ $('demoSpill').hidden=!inBrowser
+ if(inBrowser&&location.hash==='#spill')spillDemo()
+ else if(inBrowser&&location.hash==='#compare')$('compareDrain').click()
+ else if(location.hash==='#tour')tip(0)
+}).catch(fail)
