@@ -19,6 +19,45 @@ from geospatial.terrain import PROVISIONAL_CRS, compute_slope_percent, generate_
 from hydrology.d8_flow import AVAILABLE_UPGRADES, simulate_waterlogging
 
 
+def add_extruded_building(
+    fig: go.Figure,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+    base_z: float,
+    height: float,
+    color: str,
+    name: str,
+) -> None:
+    """Add a simple extruded 3D building block (Mesh3d) onto the terrain."""
+    top_z = base_z + height
+    xs = [x0, x1, x1, x0, x0, x1, x1, x0]
+    ys = [y0, y0, y1, y1, y0, y0, y1, y1]
+    zs = [base_z, base_z, base_z, base_z, top_z, top_z, top_z, top_z]
+
+    # Triangles covering bottom, top, and 4 side walls
+    i = [0, 0, 4, 4, 0, 0, 1, 1, 2, 2, 3, 3]
+    j = [1, 2, 5, 6, 1, 5, 2, 6, 3, 7, 0, 4]
+    k = [2, 3, 6, 7, 5, 4, 6, 5, 7, 6, 4, 7]
+
+    fig.add_trace(
+        go.Mesh3d(
+            x=xs,
+            y=ys,
+            z=zs,
+            i=i,
+            j=j,
+            k=k,
+            color=color,
+            opacity=0.95,
+            name=name,
+            hoverinfo="name",
+            showlegend=False,
+        )
+    )
+
+
 st.set_page_config(
     page_title="FloodTwin-IITR | 3D Campus Flood Digital Twin",
     page_icon="🌊",
@@ -51,6 +90,7 @@ flood_threshold_m = st.sidebar.slider(
     step=0.02,
 )
 
+show_buildings = st.sidebar.checkbox("Show 3D Campus Buildings", value=True)
 grid_size = st.sidebar.selectbox("Synthetic Grid Size", options=[30, 40, 50], index=1)
 seed = st.sidebar.number_input("Terrain Seed", min_value=1, max_value=999, value=42, step=1)
 
@@ -114,14 +154,20 @@ tab_3d, tab_compare, tab_hydro = st.tabs(
 )
 
 with tab_3d:
-    water_surface = np.where(
-        upgraded["water_depth_m"] >= flood_threshold_m,
-        dem + upgraded["water_depth_m"],
-        np.nan,
-    )
-
     x_m = np.arange(grid_size) * grid.cell_size_m
     y_m = np.arange(grid_size) * grid.cell_size_m
+    extent_m = (grid_size - 1) * grid.cell_size_m
+
+    # Synthetic land-cover surface color index: 0 = lawn/green, 1 = road corridor, 2 = plaza/paved
+    land_cover = np.zeros((grid_size, grid_size), dtype=np.float64)
+    y_idx, x_idx = np.mgrid[0:grid_size, 0:grid_size]
+    road_center = grid_size * 0.52
+    road_mask = np.abs(y_idx - road_center) <= max(1.5, grid_size * 0.05)
+    land_cover[road_mask] = 1.0
+
+    # Vertical cross-walk / connector path
+    path_mask = (np.abs(x_idx - grid_size * 0.38) <= 1.2) & (y_idx > road_center)
+    land_cover[path_mask] = 1.0
 
     fig_3d = go.Figure()
     fig_3d.add_trace(
@@ -129,34 +175,75 @@ with tab_3d:
             x=x_m,
             y=y_m,
             z=dem,
-            colorscale="Earth",
-            name="Terrain (DEM)",
-            colorbar=dict(title="Elevation (m)", x=0.92),
-            showscale=True,
+            surfacecolor=land_cover,
+            colorscale=[
+                [0.0, "#4f7d4a"],   # Lawn / campus green
+                [0.49, "#6a9955"],
+                [0.5, "#474c54"],   # Asphalt road corridor
+                [1.0, "#5c636e"],
+            ],
+            cmin=0.0,
+            cmax=1.0,
+            name="Campus Terrain (Lawns & Roads)",
+            showscale=False,
         )
     )
+
+    # Blue -> Red waterlogging surface colored by water depth
+    water_depth = upgraded["water_depth_m"]
+    water_surface = np.where(water_depth >= flood_threshold_m, dem + water_depth, np.nan)
     fig_3d.add_trace(
         go.Surface(
             x=x_m,
             y=y_m,
             z=water_surface,
-            colorscale=[[0, "rgba(30, 144, 255, 0.72)"], [1, "rgba(0, 70, 180, 0.88)"]],
+            surfacecolor=water_depth,
+            colorscale=[
+                [0.0, "rgba(30, 144, 255, 0.72)"],
+                [0.55, "rgba(0, 90, 200, 0.85)"],
+                [1.0, "rgba(220, 40, 40, 0.90)"],
+            ],
+            cmin=flood_threshold_m,
+            cmax=max(0.45, float(baseline["max_depth_m"])),
+            colorbar=dict(title="Water Depth (m)", x=0.92),
             name="Waterlogged Zone",
-            showscale=False,
+            showscale=True,
         )
     )
+
+    # Extruded synthetic campus buildings flanking the road corridor
+    if show_buildings:
+        buildings = [
+            # (x0_frac, x1_frac, y0_frac, y1_frac, height_m, color, label)
+            (0.10, 0.28, 0.14, 0.34, 1.35, "#d8cbb8", "Academic Block A (Synthetic)"),
+            (0.36, 0.56, 0.12, 0.30, 1.75, "#c9b79c", "Department Wing (Synthetic)"),
+            (0.66, 0.88, 0.16, 0.38, 1.55, "#dfd3c3", "Hostel / Bhawan Block (Synthetic)"),
+            (0.12, 0.30, 0.66, 0.86, 1.25, "#cbbba0", "Utility Block (Synthetic)"),
+            (0.68, 0.88, 0.68, 0.88, 1.60, "#d4c4ae", "Activity Centre (Synthetic)"),
+        ]
+        for x0f, x1f, y0f, y1f, h, col, label in buildings:
+            x0, x1 = x0f * extent_m, x1f * extent_m
+            y0, y1 = y0f * extent_m, y1f * extent_m
+            ix0, ix1 = int(x0f * (grid_size - 1)), int(x1f * (grid_size - 1))
+            iy0, iy1 = int(y0f * (grid_size - 1)), int(y1f * (grid_size - 1))
+            base_z = float(np.median(dem[iy0 : iy1 + 1, ix0 : ix1 + 1]))
+            add_extruded_building(fig_3d, x0, x1, y0, y1, base_z, h, col, label)
+
     fig_3d.update_layout(
-        title=f"Synthetic Campus Zone ({grid_size * grid.cell_size_m:.0f}m × {grid_size * grid.cell_size_m:.0f}m) — Orbit / Zoom",
+        title=(
+            f"Synthetic Campus Zone ({grid_size * grid.cell_size_m:.0f}m × "
+            f"{grid_size * grid.cell_size_m:.0f}m) — Orbit / Zoom"
+        ),
         scene=dict(
             xaxis_title="East (m)",
             yaxis_title="North (m)",
             zaxis_title="Elevation (m)",
             aspectratio=dict(x=1, y=1, z=0.45),
         ),
-        height=600,
+        height=620,
         margin=dict(l=0, r=0, t=40, b=0),
     )
-    st.plotly_chart(fig_3d, use_container_width=True)
+    st.plotly_chart(fig_3d, width="stretch")
 
 with tab_compare:
     c_left, c_right = st.columns(2)
@@ -173,7 +260,7 @@ with tab_compare:
             )
         )
         fig_base.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_base, use_container_width=True)
+        st.plotly_chart(fig_base, width="stretch")
 
     with c_right:
         st.subheader("With Selected Drainage Upgrades")
@@ -187,11 +274,16 @@ with tab_compare:
             )
         )
         fig_upg.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_upg, use_container_width=True)
+        st.plotly_chart(fig_upg, width="stretch")
 
     summary_df = pd.DataFrame(
         {
-            "Metric": ["Flooded Area (%)", "Max Water Depth (m)", "Effective Runoff (mm/hr)", "Budget (₹ Lakhs)"],
+            "Metric": [
+                "Flooded Area (%)",
+                "Max Water Depth (m)",
+                "Effective Runoff (mm/hr)",
+                "Budget (₹ Lakhs)",
+            ],
             "Baseline": [
                 f"{baseline['flooded_pct']:.1f}%",
                 f"{baseline['max_depth_m']:.2f}",
@@ -206,7 +298,7 @@ with tab_compare:
             ],
         }
     )
-    st.dataframe(summary_df, use_container_width=True, hide_index=True)
+    st.dataframe(summary_df, width="stretch", hide_index=True)
 
 with tab_hydro:
     h_left, h_right = st.columns(2)
@@ -221,7 +313,7 @@ with tab_hydro:
             )
         )
         fig_acc.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_acc, use_container_width=True)
+        st.plotly_chart(fig_acc, width="stretch")
 
     with h_right:
         st.subheader("Terrain Slope (%)")
@@ -233,7 +325,7 @@ with tab_hydro:
             )
         )
         fig_slope.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_slope, use_container_width=True)
+        st.plotly_chart(fig_slope, width="stretch")
 
 st.divider()
 st.info(
