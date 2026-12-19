@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
+<title>FloodTwin · IIT Roorkee</title>
+<style>:root{--ink:#132f41;--muted:#526978;--line:#d8e1e5;--a:#006a72;--light:#e7f4f3;--paper:#fff;--head:62px;--shadow:0 2px 5px #20374114,0 0 0 1px #14324719}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#ecf1f3;font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}button,input,select,textarea{font:inherit;color:inherit;accent-color:var(--a)}button,select,input,textarea{background:white;border:1px solid #cbd7dd;border-radius:6px;min-height:36px;padding:6px 10px}button,select,summary,input[type=checkbox],input[type=range]{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:13px;font-weight:600}button:disabled{opacity:.48;cursor:default}button:enabled:hover,select:hover{background:#eff6f8;border-color:#8ba3b0}button.on,#run,#play,button.on:hover,#run:hover,#play:hover{background:var(--a);color:white;border-color:var(--a)}:focus-visible{outline:3px solid #10aab8;outline-offset:2px}input[type=checkbox]{min-height:0;width:17px!important;height:17px;flex-shrink:0;margin:0!important}input[type=range]{padding:0;margin:0;min-height:22px;width:100%}select{width:100%;font-weight:550;padding-right:4px;font-size:13px}a{color:var(--a)}.hidden,[hidden]{display:none!important}
+header,.row,footer,.tabs,.readings,.tools,.budgetline,.keys,.lower,nav,.price{display:flex;align-items:center;gap:9px}.grow{flex:1;min-width:0}header{background:#102b3a;color:#fff;height:var(--head);padding:0 21px;gap:12px}header strong{font-size:21px;letter-spacing:-.7px}header>svg{width:31px;margin-top:-5px}header .campus{font-weight:500;color:#c8d8e1;border-left:1px solid #496271;padding-left:17px;margin-left:6px}header button{background:transparent;border-color:#446171;color:white;padding-inline:14px}header button:hover:enabled{background:#26485a}#export,#export:hover{background:white;color:#163a4c;border-color:white}#tour{border-color:transparent}.tag{font-size:12px;color:#b3ced6;margin-right:12px}
+main{height:calc(100dvh - var(--head));display:flex;position:relative}aside{width:332px;display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--line);z-index:5}.tabs{height:54px;border-bottom:1px solid var(--line);flex-shrink:0;gap:0;padding:0 18px}.tabs button{flex:1;border:0;background:none;border-radius:0;height:100%;color:var(--muted);font-size:14px;border-bottom:3px solid transparent}.tabs [aria-pressed=true]{border-color:var(--a);color:var(--a)}.scroll{overflow-y:auto;scrollbar-width:thin;padding:0 21px 16px;overscroll-behavior:contain}
+h2{font-size:15px;letter-spacing:-.25px;margin:20px 0 9px;display:flex;align-items:center;justify-content:space-between}small,.muted,.note,.compact,.limits,#summaryLine,#planNote,#caption,#explain,#rankHint{font-size:12px;color:var(--muted)}h2 small{font-weight:500}p{margin:7px 0 12px}#storm{min-height:41px;font-size:14px}#desc{margin:9px 0 12px}section+section:not([hidden]),.limits{border-top:1px solid var(--line)}#setupPane,#analysisPane{padding-bottom:17px}#reset{color:var(--a);border:none;min-height:26px;padding:1px 5px}label{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px}label input:not([type=checkbox]){width:83px;margin-left:auto;padding:5px 7px}#options label{cursor:pointer;padding:9px 0;font-weight:500}#options small{margin-left:auto}#options label:has(:checked){color:var(--a)}.budgetline{justify-content:space-between;gap:6px}#budget{width:69px}#best{color:var(--a)}.price{justify-content:space-between;font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:9px;padding:12px 0 4px}.price:before{content:'Plan cost'}#cost{font-size:12px;font-weight:650;color:var(--ink)}details{border-bottom:1px solid var(--line);padding:10px 0}summary{font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}details[open] summary{margin-bottom:9px}#custom select{margin:5px 0}#custom .note{display:block}#editor{margin-top:8px}#editor small,#science small,#weatherBox small{display:block;margin:7px 0}#editor button,#science button,#weatherBox button,#grid{font-size:12px;margin:3px 2px 3px 0;padding:5px 8px}#weatherBox input[type=file],textarea{width:100%;font-size:12px}textarea{resize:vertical}#runbar{position:sticky;bottom:0;background:white;padding:10px 0;border-top:1px solid var(--line);margin-top:10px}#run{min-width:62%;margin-right:8px}#progress:empty,#pending[hidden],#message:empty{display:none}#message,#pending,#progress{font-size:12px;color:#905014;display:block;margin:6px 0}#pending{border-left:3px solid #c48628;padding-left:8px}#rank button{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:7px 2px;font-weight:400}#focus{background:var(--a);color:white}#science{margin-bottom:12px}#ledger{font:12px/1.7 monospace}#bar{height:5px;background:#e2ebed}#bar div{height:100%;background:#02969b}#peak{font-weight:650}#chart,#hydro{display:block;width:100%;height:78px}#chart{cursor:crosshair}#hydro{background:#eff5f6}.keys{justify-content:space-between;margin:5px 0;font-size:12px;color:var(--muted)}.keys span:before{content:'';display:inline-block;width:16px;height:3px;margin:0 5px 3px 0;background:#00725f}.keys span+span:before{background:#a1b2bd}.limits{margin-top:12px}.limits p{margin-bottom:0}
+.workspace{min-width:0;display:flex;flex-direction:column;flex:1}.readings{background:white;border-bottom:1px solid var(--line);padding:13px 18px;gap:10px}#stats{flex:1;display:grid;grid-template-columns:repeat(4,1fr)}#stats div{font-size:12px;line-height:1.5;color:var(--muted);padding:0 1.6vw;border-left:1px solid var(--line)}#stats div:first-child{border:none}#stats b{font-size:clamp(16px,1.48vw,24px);line-height:1.45;font-weight:620;letter-spacing:-.5px;color:var(--ink);display:block}#stats b small{font-size:13px;font-weight:500;letter-spacing:0}#toggle span{display:none}
+.pane{position:relative;flex:1;min-height:0;overflow:hidden;isolation:isolate;background-color:#e1e9eb;background-image:linear-gradient(#bacbd061 1px,transparent 1px),linear-gradient(90deg,#bacbd061 1px,transparent 1px);background-size:36px 36px}canvas{display:block}#view{position:absolute;inset:0;isolation:isolate}nav{position:absolute;top:16px;left:16px;max-width:calc(100% - 86px);flex-wrap:wrap;z-index:2}.tools,.mapright>*,#layers,.float{background:#fff;box-shadow:var(--shadow);border-radius:7px}.tools{padding:3px;gap:2px}.tools button,.zoom button{border:0;min-height:32px;padding:5px 10px}#layer{border:0;width:auto;max-width:184px;min-height:32px;border-left:1px solid var(--line);border-radius:0}#layers{position:absolute;top:calc(100% + 6px);right:0;width:224px;padding:14px}#layers>*{margin:3px 0}#layers label{display:block}#feature{width:100%}.mapright{position:absolute;top:16px;right:16px;display:grid;gap:10px;width:48px}#north{text-align:center;padding:5px 0;font-size:11px;font-weight:700}#arrow{font-size:20px;line-height:1.1}.zoom{display:grid;padding:3px}.zoom button:not(#home){font-size:21px;font-weight:450}.zoom button{padding:3px 0}#present{font-size:11px;padding:3px;border:0}.lower{position:absolute;bottom:14px;left:16px;right:16px;justify-content:space-between;align-items:end;pointer-events:none}.float{padding:9px 12px;font-size:12px}#legend{max-width:65%}#legend i{display:inline-block;width:11px;height:11px;margin:0 4px 0 7px;vertical-align:-1px}#probe{max-width:260px;background:#102b3aeb;color:white}#scale{position:absolute;bottom:72px;left:17px;text-align:center;font-size:11px;background:#ffffffdb;border-bottom:2px solid var(--ink)}#guidance{position:absolute;top:26%;right:14px;background:#103747;color:white;max-width:246px;padding:16px;border-radius:8px;z-index:4}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#e5edef;z-index:4;padding:30px}
+footer{background:white;padding:14px 18px;border-top:1px solid var(--line);gap:6px}footer .grow{margin:0 10px}#time{font-size:13px;font-weight:600}#play{min-width:82px}#back,#forward{border:none;color:var(--muted)}#speed{width:68px}#stage{margin:0;color:var(--muted);font-size:12px}
+dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:var(--ink);padding:24px;box-shadow:0 15px 50px #0003}dialog::backdrop{background:#0f2537a1}dialog .row{flex-wrap:wrap}dialog canvas{width:100%;background:#edf4f3}dialog select{width:auto}dialog .grow{font-size:16px}table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:8px 5px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}.warn{padding:12px;background:#fff5de;color:#774615;font-size:13px}#auditMap{cursor:pointer}#auditStats{margin:10px 0}
+@media(max-width:1050px){aside{width:294px}.scroll{padding-inline:15px}#stats div{padding-inline:10px}#tour{display:none}#probe{max-width:195px}.tag{margin:0}.tools button{padding-inline:7px}}
+@media(max-width:850px){aside{position:absolute;top:0;bottom:0;left:0;width:min(356px,100%);box-shadow:6px 0 20px #132f4124}#toggle span{display:inline}.tag{display:none}.readings{padding:9px}.tabs{padding:0 8px}.tabs #dismiss{flex:0 0 42px;font-size:19px}#probe{max-width:200px}#tour{display:inline-flex}.campus{display:none}}
+@media(min-width:851px){#dismiss{display:none}}
+@media(max-width:635px){:root{--head:52px}header{padding:0 10px;gap:6px}header strong{font-size:17px}header button{font-size:12px;gap:4px;padding:5px 7px}header>svg{width:24px}header button svg{display:none}.readings{gap:3px;padding:6px}#toggle{flex-direction:column;font-size:10px;gap:2px;padding:5px}#stats div{padding:2px 5px;font-size:10px}#stats b{font-size:14px}#stats b small{font-size:10px}#stats{grid-template-columns:repeat(2,1fr)}#stats div:nth-child(3){border:none}#stats b{display:inline-block;margin-left:4px}nav{top:9px;left:8px;max-width:calc(100% - 60px);gap:5px}.mapright{right:8px;top:9px;width:42px}.lower{bottom:9px;left:8px;right:8px;align-items:start;flex-direction:column;gap:7px}.float{font-size:11px;padding:6px 7px}#legend,#probe{max-width:100%}#scale{bottom:133px;left:8px}footer{padding:10px 7px;gap:3px}footer .grow{margin:0 3px}#back,#forward{display:none}#play{min-width:60px;font-size:12px;padding:5px}#stage,#time{font-size:10px}#speed{width:56px;padding:3px}dialog{padding:14px}dialog .grow{flex-basis:100%}td,th{font-size:11px;padding:5px 2px}}
+@media print{body>*:not(dialog[open]){display:none!important}dialog[open]{position:static;max-height:none!important;height:auto;overflow:visible}dialog button{display:none}}
+
+#pin{position:absolute;width:16px;height:16px;border:3px solid white;background:#e35a21;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #4b281f;pointer-events:none}
+#observed{width:100%;font-size:12px}#stamp{font-size:12px;font-weight:600;color:var(--ink);margin:0 0 5px 0}#stamp.older:before{content:'Last run · ';color:#98540b}
+#runbar{padding-bottom:12px}#custom input[type=number]{width:74px}#cancel:disabled{display:none}#run:not(:disabled){width:100%}
+#stage:before{content:'● ';color:#16868c}#probe{max-width:230px}
+@media(max-width:635px){#probe{max-width:100%}#stamp{font-size:10px}#scale{bottom:125px}}
+#layers #photo{margin-right:5px}
+#view{cursor:crosshair}
+@media(max-width:850px){body:has(#panel:not(.hidden)) .mapright,body:has(#panel:not(.hidden)) nav{visibility:hidden}#panel{max-width:100vw}#toggle{min-height:42px}}
+@media(max-width:410px){#stats b{font-size:13px;margin:0;display:block}#stats div{font-size:10px}#stats{row-gap:3px}}
+@media(max-width:355px){#tour{display:none}header{gap:4px}}
+#compareDrain{width:100%;justify-content:space-between;margin-bottom:10px;color:#005f65;border-color:#8abfbf}
+#study{width:min(94vw,850px)}
+#study h2{font-size:20px;margin:0}
+#study p{margin:9px 0;font-size:13px}
+#studyChart{display:block;width:100%;font-size:12px;fill:#405c69;cursor:crosshair}
+#studyMetric{font-size:13px;max-width:100%}
+#studyTime{flex:1;min-height:20px;padding:0;width:auto}
+#study table{width:100%;border-collapse:collapse;font-size:13px}
+#study td,#study th{padding:3px 5px;text-align:right;border-bottom:1px solid #d9e4e6;white-space:nowrap}
+#study th{font-size:12px;color:#425e69}
+#study td:first-child,#study th:first-child{text-align:left}
+#study td button{min-height:32px;width:100%;justify-content:start;background:transparent;border-color:transparent}
+#study td button[aria-pressed=true]{border-color:#197675;background:#e4f4f2}
+#study tr:has([aria-pressed=true]){background:#f0f7f7}
+#study td span{width:10px;height:10px;border-radius:50%}
+#study td:nth-child(2){font-weight:bold}
+#studyEffect{border-left:3px solid #158280;padding:7px 10px;background:#f1f6f7}
+#study .row{gap:10px}
+#studyBody footer{position:static;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 0;height:auto}
+#studyStatus{color:#995011}
+@media(max-width:600px){#studyChart{font-size:17px}#study th:first-child,#study td:first-child{position:sticky;left:0;background:white}#study td button{font-size:12px;padding:4px}}
+</style></head>
+<body>
+<header><svg fill="none" height="36" stroke-linejoin="round" stroke-width="2.5" viewbox="0 0 36 36" width="36"><path d="M2 14L18 5L34 14L18 23Z" stroke="#79e3e1"></path><path d="M2 20L18 29L34 20M2 26L18 35L34 26" stroke="#38b9e8"></path></svg><strong>FloodTwin</strong><span class="campus">IIT Roorkee</span><div class="grow"></div><span class="tag">Local · Research build</span>
+<button id="tour">Guide</button><button id="review"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M4 20V4h16v16zM8 15v-3m4 3V8m4 7v-5"></path></svg> Results</button>
+<button id="export"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"></path></svg> CSV</button></header>
+<main>
+<aside aria-label="Simulation settings" id="panel">
+<div class="tabs"><button aria-pressed="true" id="setupTab">Scenario</button><button aria-pressed="false" id="analysisTab">Analysis</button><button id="dismiss" aria-label="Close panel">×</button></div>
+<div class="scroll">
+<section id="setupPane"><h2>Rainfall</h2><select aria-label="Storm" id="storm"><option value="design">Test storm · 60 mm/h</option><option value="era">July 2026 · ERA5 replay</option><option value="custom">Custom solver</option></select>
+<p class="muted" id="desc"></p>
+<button hidden id="compareDrain">Compare drainage scenarios <span>↗</span></button>
+<button hidden id="returnStudy">Restore previous setup</button>
+<div hidden id="studyNote"><p class="muted" id="pairHint"></p><button id="locateChange">Find largest change</button> <button id="pairTif">Δ GeoTIFF</button></div>
+<div class="hidden" id="custom"><small class="note">Choose measures below. Variable storms alternate between 0.5× and 1.5× the mean (up to 100 mm/h).</small>
+<label>Rain mm/h<input id="rate" inputmode="decimal" max="150" min="0" type="number" value="60"/></label>
+<label>Minutes<input id="minutes" inputmode="decimal" max="60" min="1" type="number" value="1"/></label>
+<label>Inlet L/s<input id="capacity" inputmode="decimal" max="30" min="1" type="number" value="8"/></label>
+<label>Extra infiltration mm/h<input id="extra" inputmode="decimal" max="60" min="1" type="number" value="20"/></label>
+<label>Tank depth cm<input id="depth" inputmode="decimal" max="50" min="1" type="number" value="15"/></label>
+<select aria-label="Rainfall pattern" id="pattern"><option value="0">Steady rainfall</option><option value="1">Heavy first half</option><option value="2">Heavy second half</option></select>
+<select aria-label="Soil condition" id="soil"><option value="0">Dry · 1.75× infiltration</option><option selected="" value="1">Normal infiltration</option><option value="2">Wet · 0.25× infiltration</option></select>
+<details hidden id="subControls"><summary>Groundwater &amp; underground pipes</summary>
+<small>Hypothetical scenarios · no surveyed water table or pipe routes.</small>
+<label><input type="checkbox" id="aquifer"/> Shallow groundwater</label>
+<div id="aquiferFields" hidden>
+<label>Depth below grade cm<input id="tableCm" type="number" min="0" max="250" value="30"></label>
+<label>Specific yield %<input id="yieldPct" type="number" min="5" max="40" value="15"></label>
+<label>External recharge mm/h<input id="recharge" type="number" min="0" max="25" value="0"></label>
+<small>External recharge continues after rain. A shallow water table can reduce absorption and cause seepage.</small></div>
+<label><input type="checkbox" id="network"/> Route through pipes</label>
+<div hidden id="networkFields">
+<label>Junction storage m³<input id="sump" type="number" min="1" max="100" value="2"></label>
+<label>Outfall L/s<input id="outfall" type="number" min="0" max="500" value="15"></label>
+<small>Uses proposed stormwater inlets. Each pipe leads to the lowest inlet. Set outfall to zero to test a blockage. Pipe diameter and slope are under Drainage.</small></div>
+</details><details hidden="" id="weatherBox"><summary>Drainage, soil &amp; rainfall data</summary>
+<label><input id="pipe" type="checkbox"/> Limit discharge by pipe &amp; head</label>
+<label>Pipe diameter mm<input id="diameter" inputmode="decimal" max="1200" min="50" type="number" value="150"/></label>
+<label>Pipe slope ‰<input id="gradient" inputmode="decimal" max="100" min="1" type="number" value="5"/></label>
+<small>One hypothetical pipe per inlet. Full-flow Manning n = 0.013 and submerged opening coefficient 0.62. Pipe routing always applies this limit.</small>
+<label>Blocked inlet %<input id="clog" inputmode="decimal" max="100" min="0" type="number" value="0"/></label>
+<label>Boundary outflow %<input id="outlet" inputmode="decimal" max="100" min="0" type="number" value="100"/></label>
+<label>Initial water mm<input id="initial" inputmode="decimal" max="100" min="0" type="number" value="0"/></label>
+<label>After rain<select id="recovery"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
+<small>Longer recovery periods take more time to simulate.</small>
+<label>Tailwater mm<input id="tail" type="number" min="0" max="500" value="0"/></label>
+<small>Outside water depth above each edge cell. Outflow stops below this depth. No reverse flow.</small>
+<label><input type="checkbox" id="shared"/> Limit total intake before routing</label>
+<label id="trunkRow" hidden>Shared limit L/s<input id="trunk" type="number" min="0" max="2000" value="20"/></label>
+<small>Hypothetical shared outlet for proposed inlets. Zero closes it.</small>
+<label>Infiltration<select id="soilModel"><option value="fixed">Constant</option><option value="decay">Declining</option><option value="green">Green-Ampt</option></select></label>
+<label id="suctionRow" hidden>Suction × deficit mm<input id="suction" type="number" min="0" max="150" value="20"/></label>
+<small id="soilNote">Uses the selected soil condition throughout the storm.</small>
+<hr/><button id="forecast">Get 6-hour forecast</button><small id="weatherNote">Regional rain via <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a>. No automatic requests.</small>
+<p>Rainfall series</p><small>CSV with interval end minute and mm/h. Example below. A loaded series overrides rate, minutes and pattern.</small>
+<input accept=".csv,text/csv" aria-label="Import rainfall CSV" id="fileRain" type="file"/><textarea aria-label="Rain series" id="series" maxlength="20000" placeholder="15,30
+30,80
+60,10" rows="3"></textarea><button id="clearRain">Clear series</button>
+</details><div class="compact" id="editor"><select aria-label="Place measure" id="tool"><option value="0">Inspect terrain</option><option value="1">Place inlet</option><option value="2">Place road treatment</option><option value="4">Place detention</option></select><small id="hint">Use presets or click the map to replace them. Green marks eligible ground in placement mode.</small><button id="undo">Undo</button> <button id="clear">Use presets</button> <button id="restore">Restore saved</button></div>
+ </div>
+<h2>Measures <button id="reset">Clear</button></h2><div id="options"><label><input type="checkbox" value="1"/>Stormwater inlets <small>8 sites</small></label><label><input type="checkbox" value="2"/>Permeable pavement</label><label><input type="checkbox" value="4"/>Detention <small>3 zones</small></label></div>
+<div class="price"><small class="grow" id="cost"></small></div>
+<div class="budgetline"><label class="grow">Budget <input id="budget" inputmode="decimal" max="10000" min="0" type="number" value="200"/></label> <button id="best">Find best plan</button></div><small id="message"></small>
+<p hidden="" id="pending">Map shows the last completed run.</p>
+<div class="runbar" hidden="" id="runbar"><button class="on" id="run">Simulate</button><button disabled="" id="cancel">Cancel</button><p class="muted" id="progress" role="status"></p></div>
+</section>
+<section hidden="" id="analysisPane">
+<section id="underground" hidden><h2>Below ground · scenario</h2><p id="gwRead"></p><p id="pipeRead"></p><button id="showGW">Water table</button><button id="showNet">Pipe network</button><button id="gwTif">Water table GeoTIFF</button><button id="pipeGeo">Pipe scenario GeoJSON</button></section><h2>Impact at this time</h2><div id="bar"><div></div></div>
+<p class="muted" id="delta"></p>
+<div class="muted" id="peak"></div>
+<section hidden="" id="science"><p id="summaryLine"></p><p id="recoveryNote"></p><button id="focus">Compare peak maps</button><button id="basin">Upstream area</button><button id="terrainProfile">Terrain profile</button>
+<details><summary>Hotspots, roads &amp; buildings</summary><select aria-label="Exposure type" id="kind"><option value="wet">Flooded clusters</option><option value="street">Road patches</option><option value="building">Building surroundings</option></select><small id="rankHint"></small><div id="rank"></div><button id="geo">GeoJSON ↓</button><button id="tiff">Peak GeoTIFF ↓</button><button id="difference">Change GeoTIFF ↓</button></details>
+<details id="trace"><summary>Depth at selected point</summary><canvas height="130" id="hydro" width="500"></canvas><small id="history"></small></details>
+<details><summary>Project cost estimates</summary><small>Enter local estimates in ₹. These assumptions are separate from the credit budget.</small><label>Per inlet<input id="ri" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Per m² pavement<input id="rp" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Per m³ storage<input id="rt" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><label>Budget ₹<input id="rb" inputmode="decimal" min="0" placeholder="₹" type="number"/></label><div id="rupees"></div></details>
+<details><summary>Check field observations</summary><small>Use measurements from this same storm. Enter UTM 43N metres, elapsed minutes and depth in cm. Values are matched to the nearest saved time and processed on this device.</small><button id="template">CSV template</button><input type="file" accept=".csv" id="observed" aria-label="Field observations"><small id="scores" role="status"></small><button id="errors" hidden>Export errors</button>
+<small>For infiltration testing, run Custom rainfall with all measures cleared, then import observations from four or more 25 m blocks.</small>
+<div hidden id="fitting"><strong>Check infiltration</strong><small>Test 0.5×, 1× and 1.5× soil capacity. Every fourth occupied block in map order is held out. Two extra simulations run locally.</small>
+<button id="fit">Test infiltration</button><button id="stopFit" hidden>Stop</button>
+<small id="fitResult" role="status"></small><button id="fitExport" hidden>Save comparison</button></div></details><button id="suggest">Suggest inlet sites</button><small id="suggestion"></small><button id="saveRun">Save settings</button><button id="recall">Restore settings</button><small id="saved"></small></section><details><summary>Water balance · m³</summary><div id="ledger"></div></details><button id="grid">Check grid sensitivity</button></section>
+<section class="trend"><p id="stamp" style="margin:14px 0 -10px"></p><h2>Flooded area <small>≥ 5 cm</small></h2><canvas height="144" id="chart" title="Click to move to that time" aria-label="Flooded area over time" width="560"></canvas><div class="keys"><span>Selected plan</span><span>Baseline</span></div>
+<p id="planNote"></p></section>
+<div class="limits"><details><summary>Sources and assumptions</summary><p class="muted">1 m model · 500 × 222 m · UTM 43N. Heights use the unverified survey datum. Open-Meteo ERA5 hourly reanalysis, 10 July 2026, 20–21 UTC. Saved storms start dry. Credits are illustrative. Inlets and tank releases discharge off-site. Preset pavement adds 20 mm/h infiltration capacity. Hatching marks uncertain imagery. No surveyed drain network, field depths or verified curb elevations. Flow arrows estimate direction from sampled depth gradients. Rain streaks are illustrative. No groundwater or sewer routing.</p></details><p>Research model · No field calibration</p></div>
+</div></aside>
+<div class="workspace">
+<div class="readings"><button aria-label="Toggle scenario panel" id="toggle" title="Toggle scenario panel"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M3 4h18v16H3zM9 4v16"></path></svg><span>Controls</span></button><div id="stats" aria-label="Current simulation readings"></div></div>
+<div class="pane">
+<div aria-label="Campus flood map" id="view"></div>
+<div id="pin" hidden></div><nav aria-label="Map controls"><div class="tools"><button id="plan">2D</button><button class="on" id="orbit">3D</button><select aria-label="Map layer" id="layer"><option value="surface">Water surface</option><option disabled id="blockOption" value="blockage">Blocked − open depth</option><option id="gwOption" value="gw" disabled>Water table</option><option id="netOption" value="pipes" disabled>Pipe network</option><option value="flood">Flooded ≥ 5 cm</option><option value="map">All depths</option><option value="peak">Maximum depth</option><option value="change">Change vs baseline</option><option value="arrival">First arrival</option><option value="duration">Wet duration</option><option value="elevation">Ground height</option><option value="slope">Slope</option><option value="basins">Depressions</option><option value="catchment">Contributing area</option><option value="roads">Road depths</option><option value="contours">1 m contours</option><option value="terrain">Dry terrain</option></select></div>
+<div class="tools"><button id="flow" title="Estimated flow direction at saved depths">Flow</button><button id="rainFX" title="Illustrative rainfall during playback">Rain</button><button id="more" aria-expanded="false">Layers ▾</button></div>
+<div hidden="" id="layers"><select aria-label="Locate building or passage" class="" id="feature"><option value="">Locate feature…</option></select><button class="on" id="trees">Trees</button><button class="on" id="buildings">Buildings</button><button class="on" hidden="" id="photo">Campus image</button><label>Overlay opacity <input id="opacity" max="100" min="20" type="range" value="90"/></label></div>
+</nav>
+<div class="mapright"><div class="float" id="north">N<div id="arrow">↑</div></div><div class="zoom"><button aria-label="Zoom in" id="plus">+</button><button aria-label="Zoom out" id="minus">−</button><button id="home">Fit</button></div>
+<button aria-label="Presentation mode" id="present" title="Presentation mode">Focus</button></div>
+<div hidden="" id="guidance"><p id="tip"></p><button id="nextTip">Next</button> <button id="endTip">Close</button></div><div id="scale"></div><div class="lower"><div class="float" id="legend">Depth (cm) <i style="background:#75e4ee"></i>0.1–1<i style="background:#1da4ef"></i>1–5<i style="background:#184cc6"></i>5–15<i style="background:#7829b5"></i>15+</div><div class="float" id="probe"><div id="inspect">Select a point on the map to inspect depth</div></div></div><div id="loading">Loading IIT Roorkee…</div>
+</div>
+<footer>
+<button aria-label="Previous frame" id="back">❮</button><button id="play">▶ Play</button><button aria-label="Next frame" id="forward">❯</button>
+<div class="grow"><div class="row"><span class="grow" id="stage"></span><strong id="time"></strong></div><input aria-label="Simulation time" id="seek" max="40" min="0" type="range" value="30"/></div><select aria-label="Speed" id="speed" title="Playback speed"><option>1×</option><option>2×</option><option>4×</option></select>
+</footer></div></main>
+<dialog id="study" aria-labelledby="studyTitle">
+<div class="row"><h2 class="grow" id="studyTitle">What changes when the outlet blocks?</h2><button id="studyClose">Close</button></div>
+<p>Four model runs use the same eight inlets, 20 mm of standing water and one minute of rain at 140 mm/h. The water table starts 1 or 100 cm below ground. Outfall capacity is 15 L/s when open and zero when blocked.</p>
+<div id="studyBody" hidden>
+<div class="row"><select aria-label="Comparison metric" id="studyMetric"></select><small>Solid lines · open　 Dashed · blocked</small></div>
+<svg id="studyChart" viewBox="0 0 734 192" role="img" aria-label="Four scenario time series. Values at the selected time appear in the table."></svg>
+<div class="row"><strong id="studyClock"></strong><input type="range" aria-label="Comparison time in half minutes" id="studyTime" min="0" max="12" value="12"></div>
+<p id="studyEffect" aria-live="polite"></p>
+<div style="overflow:auto"><table><thead><tr><th>Groundwater · outlet</th><th id="studyAt"></th><th>Peak m²</th><th>Exposure m²·min</th><th>Spill m³</th><th>Control peak m²</th></tr></thead><tbody id="studyRows"></tbody></table></div>
+<p class="muted">Select a row, then choose Map. Exposure integrates area at least 5 cm deep over six minutes. Spill is cumulative junction overflow. Overflow enters a single 1 m cell. Each control uses the same groundwater setting without inlets.</p>
+<details><summary>Assumptions and limits</summary><p>Illustrative stress test. Green-Ampt infiltration, specific yield 15%, external recharge 10 mm/h, 150 mm branches at 5‰ slope and a 1 m³ junction. The assumed network and initial water depths have no field calibration. Lines connect 30-second samples. Overlapping curves may look identical.</p></details>
+<footer><button id="studyCSV">Download four runs · CSV</button><button class="on" id="studyOpen">Map selection</button></footer>
+</div><p role="status" id="studyStatus"></p>
+</dialog>
+<dialog id="analysis"><div class="row"><strong class="grow" id="atitle"></strong><button id="printMap">Print</button><button id="aclose">Close</button></div><p id="explain"></p><canvas height="444" id="compare" width="1000"></canvas><p id="caption"></p></dialog><dialog id="audit">
+<div class="row"><strong class="grow">Where the grids disagree</strong><select aria-label="Reference storm" id="eventChoice"><option value="storm">15-minute storm</option><option value="pulse">1-minute pulse</option></select><button id="auditClose">Close</button></div>
+<p>Fixed 60 mm/h baseline at the 1 m grid's peak flooded area. Both runs use a 5 cm threshold. North is up.</p><div id="auditStats">Loading…</div>
+<canvas height="444" id="auditMap" width="1000"></canvas>
+<div class="row key"><span style="color:#137670">■ Both grids</span><span style="color:#bd4e13">■ 1 m only</span><span style="color:#694ab5">■ 0.5 m only</span><span>Grey · inactive at 1 m</span></div>
+<p>A 1 m square is coloured if any part reaches 5 cm. Overlap uses the smaller divided by the larger wet area, summed separately across squares. The markers are proposed survey points.</p>
+<div class="row"><select aria-label="Field check" id="candidate"></select><div class="grow" id="location"></div><button id="fieldExport">All points ↓</button></div><p id="cellDetail"></p></dialog><dialog id="results"><div class="row"><strong class="grow">Scenario comparison</strong><button id="print">Print</button><button id="snapshot">Save view</button><button id="manifest">JSON ↓</button><button id="close">Close</button></div><div id="report"></div></dialog>
+<script src="app.js"></script></body></html>

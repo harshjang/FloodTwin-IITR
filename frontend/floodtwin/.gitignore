@@ -1,0 +1,16 @@
+__pycache__/
+.venv/
+node_modules/
+dist/
+web/*.bin
+web/*.glb
+web/*.json
+web/app.js
+web/assets.js
+web/OPEN.html
+*.npy
+*.npz
+*.tif
+geospatial/outputs/
+geospatial/raw/
+results/
