@@ -4,7 +4,7 @@ Thanks for contributing. FloodTwin uses a **mentor-controlled fork-and-branch wo
 
 ## 1. Access and first contribution
 
-1. The repository is public, so you can fork it directly. You do not need collaborator/write access to submit a pull request.
+1. The repository is public, so you can fork it directly. You do not need collaborator / write access to submit a pull request.
 2. Fork the canonical repository to your GitHub account.
 3. Clone your fork and add the canonical project as `upstream`:
 
@@ -40,17 +40,19 @@ Thanks for contributing. FloodTwin uses a **mentor-controlled fork-and-branch wo
    git fetch upstream
    ```
 
-2. Create a topic branch from your personal branch in the canonical repository:
+2. Create a topic branch from your personal branch in the canonical repository. **Use a hyphen, not a slash**, because the personal branch itself is named after your username:
 
    ```bash
-   git switch -c <your-github-username>/<short-topic> upstream/<your-github-username>
+   git switch -c <your-github-username>-<short-topic> upstream/<your-github-username>
    ```
+
+   Example: `aman-xtts-finetuning`.
 
 3. Make a focused change, run relevant checks, and commit with a descriptive message.
 4. Push the topic branch to your fork:
 
    ```bash
-   git push -u origin <your-github-username>/<short-topic>
+   git push -u origin <your-github-username>-<short-topic>
    ```
 
 5. Open a PR to the canonical repository and set its **base branch to your personal branch** (`<your-github-username>`), not `main`.
@@ -69,7 +71,7 @@ Thanks for contributing. FloodTwin uses a **mentor-controlled fork-and-branch wo
 ## 4. Branch and commit conventions
 
 - Personal branch: `<github-username>` (created by a mentor in the canonical repository).
-- Topic branch: `<github-username>/<short-topic>`.
+- Topic branch: `<github-username>-<short-topic>` (hyphen-separated; do not use `<username>/<topic>`).
 - Use descriptive commits, e.g. `Add DEM reprojection validation` or `Document rainfall data provenance`.
 - Do not force-push shared branches unless a mentor explicitly instructs you to do so.
 - Do not push directly to `main`.

@@ -41,13 +41,18 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 
 ## Current status
 
-- [x] Initial repository governance and folder structure drafted
-- [x] Contribution and review workflow documented
-- [x] Windows bootstrap and protection-verification scripts prepared
-- [ ] Canonical project brief reviewed and approved
-- [ ] Study area, datasets, CRS and validation plan documented
-- [ ] Technical stack and interfaces selected
-- [ ] First end-to-end validated workflow implemented
+- [x] Public canonical repository created: https://github.com/harshjang/FloodTwin-IITR
+- [x] Initial governance scaffold pushed
+- [x] GitHub reports `main` as protected
+- [x] Maintainer branch `harshjang` created
+- [ ] First real contributor proposal PR reviewed
+- [ ] First contributor branch provisioned and protected
+- [ ] Canonical project brief and study area confirmed
+- [ ] Trusted datasets, CRS and validation plan documented
+- [ ] Technical stack and service interfaces selected
+- [ ] First end-to-end validated flood workflow implemented
+
+See [REPOSITORY_STATUS.md](REPOSITORY_STATUS.md) for verified remote settings and onboarding state.
 
 ## Important documents
 
