@@ -58,11 +58,11 @@ export function geo(items,summary){
  const features=items.map(({i,...props})=>({type:'Feature',properties:{...props,scenario:summary.name,rate:summary.rate,threshold_cm:5},geometry:{type:'Point',coordinates:proj4('+proj=utm +zone=43 +datum=WGS84 +units=m','EPSG:4326',[779681.5+i%500,3307271.5-Math.floor(i/500)])}}))
  return JSON.stringify({type:'FeatureCollection',features})
 }
-export function raster(peak,a){
+export function raster(peak,a,difference=false){
  return writeArrayBuffer(Float32Array.from(peak,(v,i)=>a[i]?v/10000:-9999),{
   width:500,height:222,ModelPixelScale:[1,1,0],ModelTiepoint:[0,0,0,779681,3307272,0],
   GTModelTypeGeoKey:1,GTRasterTypeGeoKey:1,ProjectedCSTypeGeoKey:32643,ProjLinearUnitsGeoKey:9001,
-  GDAL_NODATA:'-9999',ImageDescription:'FloodTwin | maximum sampled water depth (m)'})
+  GDAL_NODATA:'-9999',ImageDescription:difference?'FloodTwin | selected maximum minus baseline maximum (m)':'FloodTwin | maximum sampled water depth (m)'})
 }
 export function series(text){
  const rows=text.trim().split(/\r?\n/).map(s=>s.trim().split(','))

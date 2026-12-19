@@ -37,7 +37,7 @@ function simulate(cfg,domain,mask,record){
   if(mask&4)cap[i]=tanks[i]*depth*a[i]
   credits+=paved*.05+cap[i]*2
   n[i]=Math.fround(n[i]+paved*.009)
-  inf[i]=a[i]*Math.fround(soilRate[i]+paved*extra)*[1.75,1,.25][soil]/3600000
+  inf[i]=a[i]*Math.fround(soilRate[i]+paved*extra)*[1.75,1,.25][soil]*(cfg.infiltrationScale??1)/3600000
   rain[i]=catchment[i]/3600000*(cfg.series?1:rate)
  }
  if(credits>budget+1e-6)throw Error('Insufficient budget')

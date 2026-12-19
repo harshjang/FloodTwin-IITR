@@ -18,3 +18,18 @@ const [lon,lat]=JSON.parse(geo(wet,{name:'base0',rate:60})).features[0].geometry
 assert(lon>77.88&&lon<77.92&&lat>29.85&&lat<29.88)
 fs.writeFileSync('results/browser-peak.tif',new Uint8Array(raster(peak,d[1])))
 console.log({lon,lat,clusters:wet.length,buildings:buildings(peak).length})
+import {fromArrayBuffer} from 'geotiff'
+async function changes(){
+ const delta=new Int32Array(111000),mask=new Uint8Array(111000)
+ delta.set([-1250,750,0]);mask.set([1,1,1])
+ const tiff=await fromArrayBuffer(raster(delta,mask,true))
+ const image=await tiff.getImage()
+ assert.equal(image.getGeoKeys().ProjectedCSTypeGeoKey,32643)
+ const [values]=await image.readRasters()
+ assert.equal(values[0],-.125)
+ assert(Math.abs(values[1]-.075)<1e-6)
+ assert.equal(values[2],0)
+ assert.equal(values[3],-9999)
+ console.log('Signed GeoTIFF round trip passed')
+}
+changes().catch(e=>{console.error(e);process.exitCode=1})

@@ -20,3 +20,27 @@ export function compareObserved(text,depth,metrics,area){
  }
  return {rows,mae:abs/rows.length,rmse:Math.sqrt(sq/rows.length),bias:sum/rows.length,offset}
 }
+
+// Hold out whole spatial blocks, including every observation time in each block.
+// The untouched 1x case wins ties. No test error participates in model selection.
+export function samples(rows,metrics){
+ const times=new Map([[0,0],...metrics.map((m,i)=>[m.time_s,i+1])])
+ const data=rows.map(([e,n,,cm,t])=>{
+  const x=Math.floor(e-779681),z=Math.floor(3307272-n)
+  return {cell:z*500+x,block:Math.floor(x/25)+20*Math.floor(z/25),frame:times.get(t),cm}
+ })
+ const blocks=[...new Set(data.map(d=>d.block))].sort((a,b)=>a-b)
+ if(blocks.length<4)throw Error('Use at least four distinct 25 m grid blocks for this check.')
+ const holdout=new Set(blocks.filter((_,i)=>i%4===3))
+ return data.map(d=>({...d,test:holdout.has(d.block)}))
+}
+export function assess(data,models){
+ const score=(model,test)=>{
+  const subset=data.filter(d=>d.test===test)
+  return Math.sqrt(subset.reduce((sum,d)=>sum+(model[d.frame*111000+d.cell]/100-d.cm)**2,0)/subset.length)
+ }
+ const candidates=models.map(({factor,depth})=>({factor,fit:score(depth,false)}))
+ const best=candidates.reduce((a,b)=>b.fit<a.fit?b:a)
+ return {candidates,factor:best.factor,original:score(models[0].depth,true),
+  held:score(models[candidates.indexOf(best)].depth,true),count:data.filter(d=>d.test).length}
+}

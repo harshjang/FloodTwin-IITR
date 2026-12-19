@@ -44,6 +44,13 @@ async function check(){
  const total=Object.keys(end).filter(k=>k.startsWith('inlet_')).reduce((sum,k)=>sum+end[k],0)
  assert(total>0&&Math.abs(total-end.drain_m3)<1e-7)
  assert(total<=pipe.run.summary.pipeLimitLs*8*360/1000)
+ const low=await test({mask:0,infiltrationScale:.5})
+ const high=await test({mask:0,infiltrationScale:1.5})
+ const a=low.run.metrics.at(-1),b=high.run.metrics.at(-1)
+ assert.equal(a.rain_m3,b.rain_m3)
+ assert(a.infiltration_m3 < b.infiltration_m3)
+ assert([a,b].every(x=>Math.abs(x.residual_m3)<1e-5))
+ console.log('Infiltration sensitivity passed')
  console.log('Passed dry, budget and plan checks. Maximum frame difference (0.1 mm units)',delta)
 }
 check().catch(e=>{console.error(e);process.exitCode=1})

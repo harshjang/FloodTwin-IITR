@@ -1,4 +1,5 @@
-import {compareObserved} from './observations.js'
+import {cpuView} from './cpu-view.js'
+import {compareObserved,samples,assess} from './observations.js'
 import drainage from './drainage.json'
 import {motion} from './motion.js'
 import {grid,currents,clusters,buildings,geo,raster,series} from './science.js'
@@ -15,7 +16,7 @@ function rasterRenderer(){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
  const base=document.createElement('canvas'),overlay=document.createElement('canvas')
  for(const c of [base,overlay]){c.width=500;c.height=222}
- let ready=false,maskReady=false
+ let ready=false,maskReady=false,photoPixels
  const maskCanvas=document.createElement('canvas');maskCanvas.width=500;maskCanvas.height=222
  const ortho=new Image()
  ortho.onload=()=>{ $('photo').hidden=false;draw() }
@@ -23,6 +24,18 @@ function rasterRenderer(){
  return {domElement:canvas,setPixelRatio(){},setSize(w,h){canvas.width=w;canvas.height=h},
  render(scene,camera){
   if(!active||!ground)return
+  if(cpu&&camera.isPerspectiveCamera){
+   if(!photoPixels&&ortho.naturalWidth){
+    const off=document.createElement('canvas')
+    off.width=2048;off.height=910
+    const g=off.getContext('2d')
+    g.drawImage(ortho,0,0,off.width,off.height)
+    photoPixels=g.getImageData(0,0,off.width,off.height)
+   }
+   camera.updateMatrixWorld()
+   cpu.render(ctx,camera,$('photo').classList.contains('on')?photoPixels:null,interior,buf,$('buildings').classList.contains('on'),markers)
+   return
+  }
   if(!ready){
    const context=base.getContext('2d'),img=context.createImageData(500,222)
    for(let i=0;i<111000;i++){
@@ -60,14 +73,14 @@ function rasterRenderer(){
  }}
 }
 const scene=new T.Scene()
-let gl,flat=false
+let gl,flat=false,cpu,loading3D=false
 try{gl=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}
 catch{
  flat=true;gl=rasterRenderer()
- for(const id of ['orbit','trees','buildings','feature'])$(id).style.display='none'
+ for(const id of ['trees','buildings','feature'])$(id).style.display='none'
  $('layer').value='flood'
  $('layer').querySelector('option[value=surface]').disabled=true
- document.querySelector('.tag').textContent='2D campus · Research model';$('plan').title='3D requires WebGL 2'
+ document.querySelector('.tag').textContent='2D campus · Research model';$('orbit').title='Load 3D campus using software rendering'
 }
 gl.setPixelRatio(Math.min(devicePixelRatio,1.5));host.append(gl.domElement)
 scene.background=new T.Color(0xe2eae9)
@@ -103,7 +116,12 @@ function resize(){
  camera.updateProjectionMatrix();draw()
 }
 function view(plan){
- if(flat)plan=true
+ if(flat&&!cpu)plan=true
+ if(flat){
+  document.querySelector('.tag').textContent=plan?'2D campus · Research model':'3D campus · Software rendering'
+  $('buildings').style.display=plan?'none':''
+  $('feature').style.display=plan?'none':''
+ }
  ctrl?.dispose()
  camera=plan?new T.OrthographicCamera(-1,1,1,-1,.1,4000):new T.PerspectiveCamera(38,1,.35,4000)
  if(plan){camera.up.set(0,0,-1);camera.position.set(250,600,111)}
@@ -221,6 +239,7 @@ $('geo').onclick=()=>{
  }else for(const [name,x,y,z] of sites)if(active.summary.mask&({Inlet:1,Pavement:2,Detention:4})[name])items.push({type:'measure',measure:name,i:Math.floor(z)*500+Math.floor(x)})
  save(active.summary.name+'.geojson',new Blob([geo(items,active.summary)],{type:'application/geo+json'}))
 }
+$('difference').onclick=()=>save(active.summary.name+'-change-m.tif',new Blob([raster(Int32Array.from(fields.peak,(h,i)=>h-comparison[i]),domain[1],true)],{type:'image/tiff'}))
 $('tiff').onclick=()=>save(active.summary.name+'-peak-m.tif',new Blob([raster(fields.peak,domain[1])],{type:'image/tiff'}))
 function costEstimate(){
  if(!active||!domain)return
@@ -263,8 +282,51 @@ $('focus').onclick=()=>{
  $('caption').textContent='Change in peak simultaneous flooded area ≥5 cm · '+fmt(active.summary.peak-baseline.summary.peak)+' m². Research scenarios only.'
  $('analysis').showModal()
 }
+let fieldRows=[],fitWorker=null
+function endFit(){
+ fitWorker?.terminate();fitWorker=null
+ $('fit').disabled=false;$('stopFit').hidden=true
+}
+function clearFit(){
+ endFit();fieldRows=[];$('fitting').hidden=true;$('fitResult').textContent='';$('fitExport').hidden=true
+}
+$('stopFit').onclick=()=>{endFit();$('fitResult').textContent='Stopped. The displayed result is unchanged.'}
+$('fit').onclick=async()=>{
+ const s=active.summary,run=active
+ let worker
+ try{
+  const data=samples(fieldRows,active.metrics)
+  const models=[{factor:1,depth}]
+  worker=new Worker('rain-worker.js');fitWorker=worker
+  $('fit').disabled=true;$('stopFit').hidden=false;$('fitExport').hidden=true
+  for(const factor of [.5,1.5]){
+   const frameData=await new Promise((resolve,reject)=>{
+    worker.onerror=()=>reject(Error('Could not start comparison.'))
+    worker.onmessage=({data})=>{
+     if(data.error)reject(Error(data.error))
+     else if(data.progress)$('fitResult').textContent=factor+'× infiltration · '+data.progress
+     else resolve(new Uint16Array(data.buffer))
+    }
+    worker.postMessage({...s,depth:s.depth*100,infiltrationScale:factor})
+   })
+   if(worker!==fitWorker||active!==run)return
+   models.push({factor,depth:frameData})
+  }
+  const result=assess(data,models)
+  const {candidates,factor,original,held,count}=result
+  const msg='Fit RMSE in cm · '+candidates.map(c=>c.factor+'× '+c.fit.toFixed(2)).join(' / ')+
+    '. Best fit '+factor+'×. Held-out RMSE ('+count+' readings) '+original.toFixed(2)+' → '+held.toFixed(2)+' cm. '+
+    (original-held>.005?'Lower error on held-out locations.':'No clear improvement on held-out locations.')+' The original map is unchanged.'
+  $('fitResult').textContent=msg
+  $('fitExport').hidden=false
+  $('fitExport').onclick=()=>save('infiltration-check.json',new Blob([JSON.stringify({scenario:s,result,samples:data.map(d=>({...d,depths_cm:models.map(m=>m.depth[d.frame*111000+d.cell]/100)}))},null,2)],{type:'application/json'}))
+ }catch(err){$('fitResult').textContent=err.message}
+ finally{if(fitWorker===worker||!worker)endFit()}
+}
+
 $('template').onclick=()=>save('observations.csv',new Blob(['easting,northing,minute,depth_cm\n'],{type:'text/csv'}))
 $('observed').onchange=async e=>{
+ clearFit();$('scores').textContent=''
  const f=e.target.files[0],run=active
  $('errors').hidden=true
  if(!f)return
@@ -274,6 +336,8 @@ $('observed').onchange=async e=>{
   if(run!==active)return
   const {rows,mae,rmse,bias,offset}=compareObserved(text,depth,active.metrics,domain[1])
   $('scores').textContent=rows.length+' samples · Mean absolute error '+mae.toFixed(2)+' cm · RMSE '+rmse.toFixed(2)+' cm · Bias '+bias.toFixed(2)+' cm · Largest time offset '+fmt(offset)+' s'
+  fieldRows=rows
+  $('fitting').hidden=!(inBrowser&&run.summary.name.startsWith('run')&&!run.summary.mask)
   $('errors').hidden=false
   $('errors').onclick=()=>save(run.summary.name+'-errors.csv',new Blob(['easting,northing,minute,depth_cm,sample_seconds,model_cm,error_cm\n'+rows.map(row=>row.join(',')).join('\n')],{type:'text/csv'}))
  }catch(err){$('scores').textContent=err.message}
@@ -317,7 +381,23 @@ $('forecast').onclick=async()=>{
 }
 
 view(false);new ResizeObserver(resize).observe(host);render()
-$('orbit').onclick=()=>view(false);$('plan').onclick=()=>view(true);$('home').onclick=()=>view(camera.isOrthographicCamera)
+$('orbit').onclick=async()=>{
+ if(flat&&!cpu){
+  if(loading3D||!active)return
+  stop();loading3D=true
+  $('loading').textContent='Loading campus geometry…';$('loading').classList.remove('hidden')
+  try{
+   const model=await new GLTFLoader().loadAsync('campus.glb')
+   root=model.scene
+   cpu=cpuView(root)
+   setupFeatures()
+   $('buildings').onclick=()=>toggle('buildings')
+  }catch(e){$('inspect').textContent='3D unavailable. '+e.message;return}
+  finally{loading3D=false;$('loading').classList.add('hidden')}
+ }
+ view(false)
+}
+$('plan').onclick=()=>view(true);$('home').onclick=()=>view(camera.isOrthographicCamera)
 
 const slim=matchMedia('(max-width:850px)')
 function panel(open){
@@ -438,7 +518,7 @@ async function load(initial=false){
  let [r,b,data,reference]=custom&&inBrowser?[computed.run,computed.base,computed.buffer,computed.reference]:await Promise.all([read(key+'.json'),read(base+'.json'),read(key+'.bin',true),inBrowser&&mask?read(base+'.bin',true):null])
  if(id!==seq)return
  active=r;baseline=b;depth=new Uint16Array(data)
- $('observed').value='';$('scores').textContent='';$('errors').hidden=true
+ clearFit();$('observed').value='';$('scores').textContent='';$('errors').hidden=true
  $('stamp').textContent=(era?'ERA5':custom?'Custom':'Test storm')+' · '+fmt(r.summary.rate)+' mm/h · '+label(mask)
  if(depth.length!==111000*(r.metrics.length+1))throw Error('Incomplete depth frames')
  let fraction=initial?.75:+seek.value/+seek.max
@@ -453,6 +533,7 @@ async function load(initial=false){
   $('summaryLine').textContent=fmt(r.summary.rate*r.summary.duration/3600)+' mm total rain · '+groups.building.length+' building surroundings reached 5 cm'
   
  }
+ $('difference').disabled=!mask
  $('planNote').textContent=label(mask)+' · '+fmt(r.summary.peak)+' m² peak'+(mask?' · '+fmt(r.summary.peak-b.summary.peak)+' m² vs baseline':'')
  $('peak').textContent='Peak area '+fmt(r.summary.peak)+' m² · Max depth '+fmt(r.summary.maximum*100)+' cm'
  showSites(mask);update();$('loading').classList.add('hidden')
@@ -479,6 +560,14 @@ function update(){
  effects.frame(direction,frame,ground,t<active.summary.duration?intensity:0,drains)
  waves.frame(frame,next,t<active.summary.duration?Math.min(1,intensity/60):0,direction)
  paint(buf,(mode==="roads"||mode==="flood")?"map":mode,frame,ground,fields,active.metrics.at(-1).time_s,tool,eligible,zones)
+ if(!tool&&mode==='change'&&comparison){
+  for(let i=0;i<111000;i++){
+   const diff=fields.peak[i]-comparison[i]
+   if(Math.abs(diff)<10)continue
+   const alpha=Math.min(250,120+Math.abs(diff)*.23)
+   buf.set(diff>0?[222,74,22,alpha]:[0,159,178,alpha],4*i)
+  }
+ }
  if(!tool&&mode==='flood')for(let i=0;i<111000;i++)if(frame[i]<500)buf[4*i+3]=0
  if(!tool&&mode==='roads')for(let i=0;i<111000;i++){
   if(road[i]<32)buf[4*i+3]=0
@@ -500,6 +589,7 @@ function update(){
  const key=$('legend')
  key.innerHTML=tool?'Green · eligible　 Orange · placed':mode==='surface'?'Surface · true depth / click to measure':mode==='terrain'?'Source terrain':mode==='elevation'?'Ground · blue 211 m to gold 220 m':mode==='arrival'||mode==='duration'?'≥ 5 cm · blue 0 to gold '+(active.summary.duration+active.summary.recession)/60+' min':mapLegend
  if(layers[mode]&&!tool)key.textContent=layers[mode][2]
+ if(!tool&&mode==='change')key.innerHTML=active.summary.mask?'<i style="background:#009fb2"></i>Lower peak <i style="background:#de4a16"></i>Higher peak · changes ≥ 1 mm':'Choose a measure to see peak depth changes'
  if(!tool&&mode==='flood')key.innerHTML='Depth (cm) <i style="background:#184cc6"></i>5–15 <i style="background:#7829b5"></i>15+'
  if(!tool&&mode==='contours')key.textContent='Ground contours · 1 m interval'
  if(!tool&&mode==='roads')key.innerHTML='Road ≥50% · '+mapLegend
@@ -527,13 +617,19 @@ function inspect(){
  trace()
  const x=probe%500,z=Math.floor(probe/500)
  const slope=layers.slope[0][probe]
- $('inspect').innerHTML='E '+(779681.5+x)+' · N '+(3307271.5-z)+'<br>'+(ground[probe]<-9000?'Inactive cell':'Ground '+ground[probe].toFixed(2)+' m · <b>'+(depth[+seek.value*111000+probe]/100).toFixed(2)+' cm</b><br>'+(road[probe]>32?'Road · ':'')+(slope>=0?'Slope '+slope.toFixed(1)+'°':'')+' · Peak '+(fields.peak[probe]/100).toFixed(1)+' cm')
+ $('inspect').innerHTML='E '+(779681.5+x)+' · N '+(3307271.5-z)+'<br>'+(ground[probe]<-9000?'Inactive cell':'Ground '+ground[probe].toFixed(2)+' m · <b>'+(depth[+seek.value*111000+probe]/100).toFixed(2)+' cm</b><br>'+(road[probe]>32?'Road · ':'')+(slope>=0?'Slope '+slope.toFixed(1)+'°':'')+' · Peak '+(fields.peak[probe]/100).toFixed(1)+' cm'+(comparison&&active.summary.mask?' · Δ peak '+((fields.peak[probe]-comparison[probe])/100).toFixed(2)+' cm':''))
 }
 host.onpointerdown=e=>down=[e.clientX,e.clientY]
 host.onpointerup=e=>{
  if(!down||!active||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return
  let rect=host.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera)
+ if(flat&&camera.isPerspectiveCamera){
+  const i=cpu.pick(e.clientX-rect.left,e.clientY-rect.top)
+  if(i===-2){$('inspect').textContent='Building selected. Hide buildings in Layers to inspect the ground.';return}
+  if(i>=0&&i<111000){probe=i;if(profileStart!==-1){profile(i);return}if(toolNow())place(i);inspect()}
+  return
+ }
  if(flat){
   const x=Math.floor(ray.ray.origin.x),y=Math.floor(ray.ray.origin.z)
   if(x>=0&&x<500&&y>=0&&y<222){probe=y*500+x;if(profileStart!==-1){profile(probe);return}if(toolNow())place(probe);inspect()}
@@ -560,6 +656,7 @@ async function post(url,cfg){
 }
 $('cancel').onclick=async()=>{if(cancelWorker)return cancelWorker();if(job&&!inBrowser)await post('/cancel/'+job,{})}
 $('run').onclick=async()=>{
+ if(fitWorker)$('stopFit').click()
  const cfg={points,budget:budget(),pattern:+$('pattern').value,soil:+$('soil').value,mask:boxes.reduce((v,b)=>v+(b.checked?+b.value:0),0)}
  for(let id of ['rate','minutes','capacity','depth','extra'])cfg[id]=Number($(id).value)
  if(inBrowser){
@@ -677,10 +774,27 @@ $('review').onclick=()=>{
  if($('scores').textContent&&!$('errors').hidden){
   const result=document.createElement('p');result.textContent='User observations · '+$('scores').textContent;$('report').append(result)
  }
+ if($('fitResult').textContent&&!$('fitExport').hidden){
+  const p=document.createElement('p');p.textContent=$('fitResult').textContent;$('report').append(p)
+ }
  $('results').showModal()
 }
-$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.1',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
+$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.2',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
 $('snapshot').onclick=()=>{gl.render(scene,camera);gl.domElement.toBlob(b=>save(active.summary.name+'-'+seek.value+'.png',b))}
+function setupFeatures(){
+ const features=[]
+ root.traverse(o=>{if(/^bldg_\d+$|^Link_\d+_estimated$/.test(o.name))features.push(o)})
+ features.sort((a,b)=>a.name.localeCompare(b.name))
+ for(const o of features)$('feature').add(new Option(o.name.replace('bldg_','Building ').replace('Link_','Passage ').replace('_estimated',''),o.name))
+ $('feature').onchange=()=>{
+  if(!$('feature').value)return view(false)
+  const obj=root.getObjectByName($('feature').value)
+  if(!obj)return
+  const target=new T.Box3().setFromObject(obj).getCenter(new T.Vector3())
+  if(!$('buildings').classList.contains('on'))$('buildings').click()
+  view(false);ctrl.target.copy(target);camera.position.copy(target).add(new T.Vector3(12,60,63));ctrl.update();draw()
+ }
+}
 async function init(){
  if(inBrowser){
   $('weatherBox').hidden=false;$('minutes').max=360
@@ -697,18 +811,7 @@ async function init(){
   return
  }
  root=model.scene;scene.add(root)
- const features=[]
- root.traverse(o=>{if(/^bldg_\d+$|^Link_\d+_estimated$/.test(o.name))features.push(o)})
- features.sort((a,b)=>a.name.localeCompare(b.name))
- for(const o of features)$('feature').add(new Option(o.name.replace('bldg_','Building ').replace('Link_','Passage ').replace('_estimated',''),o.name))
- $('feature').onchange=()=>{
-  if(!$('feature').value)return view(false)
-  const obj=root.getObjectByName($('feature').value)
-  if(!obj)return
-  const target=new T.Box3().setFromObject(obj).getCenter(new T.Vector3())
-  if(!$('buildings').classList.contains('on'))$('buildings').click()
-  view(false);ctrl.target.copy(target);camera.position.copy(target).add(new T.Vector3(12,60,63));ctrl.update();draw()
- }
+ setupFeatures()
  terrain=root.getObjectByName('terrain');shade(terrain,new Uint8Array(await read("interior.bin",true)));waves=makeSurface(terrain)
  for(const key of ['trees','buildings'])$(key).onclick=()=>{const on=$(key).classList.toggle('on');root.traverse(o=>{if(key==='trees'?o.name==='Vegetation':/^bldg_|^Link_/.test(o.name))o.visible=on});draw()}
  draw();await load(true)

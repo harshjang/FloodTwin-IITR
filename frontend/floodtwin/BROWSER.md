@@ -1,6 +1,6 @@
 # Custom rainfall on the public site
 
-Select Custom rainfall, choose the storm and measures, and run the comparison. Keep the tab open. A browser worker computes an independent baseline with the same initial conditions and, when selected, a plan on the 1 m grid. The timeline samples every 30 seconds for storms up to one hour, every two minutes through three hours and every five minutes thereafter, with extra samples at rainfall transitions. It includes five minutes of recession. The CSV reports the displayed simulation. Cancel stops the worker. Devices without WebGL2 use a schematic plan view with the same underlying grid.
+Select Custom rainfall, choose the storm and measures, and run the comparison. Keep the tab open. A browser worker computes an independent baseline with the same initial conditions and, when selected, a plan on the 1 m grid. The timeline samples every 30 seconds for storms up to one hour, every two minutes through three hours and every five minutes thereafter, with extra samples at rainfall transitions. It includes five minutes of recession. The CSV reports the displayed simulation. Cancel stops the worker. Devices without WebGL2 start in plan view and can load software 3D.
 
 The steady intensity range is 0–150 mm/h in whole numbers. Two-stage storms use half and one-and-a-half times the mean, limited to a mean of 100 mm/h. Each storm lasts 1–360 minutes. Longer runs can take tens of minutes or longer and use substantial device memory. A modern browser with gzip DecompressionStream is required.
 
@@ -54,3 +54,13 @@ The 2D view uses the north-up JPEG already embedded in the original GLB. The bui
 Use Analysis for ranked exposure, point history, comparison maps, estimates and grid sensitivity. In Check field observations download the template, then import a CSV for the displayed storm. Use unquoted numeric columns easting,northing,minute,depth_cm in that exact order. Enter WGS84 UTM 43N positions in metres and elapsed decimal minutes from scenario start. Use measured water above local ground in centimetres. Files stay on this device. Samples outside the active domain or time range are rejected. Matching uses the containing 1 m cell and the nearest saved frame, choosing the earlier frame on ties. Positive bias means the model estimates greater depth. Review timing offsets and the matched CSV before interpreting errors. A new simulation clears the comparison.
 
 Run `node check_observations.mjs` with Node 22. Synthetic unit checks do not establish field accuracy. A matched local storm, measured depths and surveyed drainage geometry are still needed for calibration.
+
+## Workspace update 4.2
+
+After choosing a plan, select Change vs baseline. Orange shows higher peak water and teal shows lower peak water. The view suppresses differences below 1 mm. The signed GeoTIFF stores each cell’s sampled maximum minus its baseline maximum in metres, including smaller changes. Peaks can occur at different times. This differs from comparing two frames at a fixed minute.
+
+On devices without WebGL2 choose 3D to load terrain and buildings from the campus GLB. Software rendering caches visible grid cells between camera changes. It omits vegetation and water shader effects. Use 2D on slower devices.
+
+For a custom baseline without measures, import observations from at least four occupied 25 m blocks. Test infiltration compares 0.5×, 1× and 1.5×, reserving every fourth occupied block in grid order with all its timestamps. The lowest training RMSE selects a multiplier. Compare its held-out RMSE with the original and save the report. The test leaves the displayed run unchanged. A spatial check within one storm cannot establish accuracy on another storm.
+
+After building, run node check_browser.cjs and node check_observations.mjs. Bundle check_cpu.mjs and check_spatial.mjs individually with esbuild --bundle --platform=node --outfile=check_tmp.cjs and run node check_tmp.cjs after each build.
