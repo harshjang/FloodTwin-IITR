@@ -49,6 +49,16 @@ export function makeSurface(terrain,light){
    float radius=length(offset);
    float ripple=sin((radius-age*.27)*120.)*exp(-abs(radius-age*.27)*35.)*(1.-age)*rain;
    wave+=offset/(.01+radius)*ripple*3.;
+   // Interference rings from a staggered second set of raindrop impacts.
+   vec2 tile2=p*2.17+vec2(.37,.63);
+   float seed2=hash(floor(tile2));
+   vec2 off2=fract(tile2)-vec2(.31+.38*seed2,.31+.38*fract(seed2*21.));
+   float age2=fract(clock*2.1+seed2*23.);
+   float r2=length(off2);
+   float d2=r2-age2*.29;
+   wave+=off2/(.01+r2)*sin(d2*137.)*exp(-abs(d2)*38.)*(1.-age2)*rain*2.1;
+   vec2 edge=vec2(depthAt(p+vec2(1.,0.))-depthAt(p-vec2(1.,0.)),depthAt(p+vec2(0.,1.))-depthAt(p-vec2(0.,1.)));
+   wave+=clamp(edge*22.,vec2(-.7),vec2(.7))*(1.-smoothstep(.002,.04,h));
    vec3 N=normalize(vec3(wave.x*.045*detail,1.,wave.y*.045*detail));
    vec3 sky=mix(vec3(.20,.43,.51),vec3(.81,.94,1.),pow(1.-abs(dot(N,eye)),2.));
    float fresnel=.10+.86*pow(1.-max(dot(eye,N),0.),3.);

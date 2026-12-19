@@ -3,8 +3,9 @@ export function motion(host){
  const c=document.createElement('canvas'),ctx=c.getContext('2d'),v=new Vector3()
  c.style.cssText='position:absolute;inset:0;pointer-events:none;width:100%;height:100%'
  host.append(c)
- let arrows=[],rain=0,inlets=[]
- function frame(flow,h,z,intensity,drains){
+ let pipes=null,arrows=[],rain=0,inlets=[]
+ function frame(flow,h,z,intensity,drains,network=null){
+  pipes=network
   inlets=drains
   arrows=[];rain=intensity
   if(!flow)return
@@ -23,6 +24,40 @@ export function motion(host){
   const w=host.clientWidth,h=host.clientHeight
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   ctx.clearRect(0,0,w,h)
+  if(pipes){
+   const {hub,links,m,previous,ground}=pipes
+   const project=i=>{
+    v.set(i%500+.5,ground[i]-211-1.2,Math.floor(i/500)+.5).project(camera)
+    return Math.abs(v.z)>1?null:[(v.x+1)*w/2,(1-v.y)*h/2]
+   }
+   const dest=project(hub)
+   if(dest){
+    ctx.save();ctx.lineCap='round'
+    for(const {i} of links){
+     const start=project(i)
+     if(!start)continue
+     const pct=m['fill_'+i+'_pct']||0
+     ctx.beginPath();ctx.moveTo(...start);ctx.lineTo(...dest)
+     ctx.strokeStyle='#142f3e';ctx.lineWidth=6;ctx.stroke()
+     ctx.strokeStyle=pct>=85?'#ff6551':pct>=50?'#ffc556':'#3ed5cf'
+     ctx.lineWidth=3;ctx.stroke()
+     ctx.beginPath();ctx.arc(...start,5,0,2*Math.PI)
+     ctx.fillStyle=ctx.strokeStyle;ctx.fill();ctx.strokeStyle='#142f3e';ctx.lineWidth=1.5;ctx.stroke()
+     if(playing&&pct>.01){
+      const u=(t/2000+i*.19)%1
+      ctx.beginPath();ctx.arc(start[0]+u*(dest[0]-start[0]),start[1]+u*(dest[1]-start[1]),2.6,0,2*Math.PI)
+      ctx.fillStyle='white';ctx.fill()
+     }
+    }
+    const [x,y]=dest
+    ctx.fillStyle='#152c39';ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle='white';ctx.fillRect(x-4,y-4,8,8)
+    if(m.surcharge_m3>(previous.surcharge_m3||0)){
+     ctx.beginPath();ctx.arc(x,y,playing?11+10*(t/850%1):16,0,2*Math.PI)
+     ctx.strokeStyle='#ff5628';ctx.lineWidth=4;ctx.stroke()
+    }
+    ctx.restore()
+   }
+  }
   if(on){
    for(const [x,y,z] of inlets){
     v.set(x,y,z).project(camera)
@@ -53,5 +88,5 @@ export function motion(host){
    ctx.stroke()
   }
  }
- return {frame,render}
+ return {frame,render,canvas:c}
 }

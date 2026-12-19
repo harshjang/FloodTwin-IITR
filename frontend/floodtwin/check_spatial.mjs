@@ -33,3 +33,15 @@ async function changes(){
  console.log('Signed GeoTIFF round trip passed')
 }
 changes().catch(e=>{console.error(e);process.exitCode=1})
+import {pipeGeo} from './src/science.js'
+const pipeTest=JSON.parse(pipeGeo({hub:501,links:[{i:501,length:5,capacity:1},{i:502,length:5,capacity:1}]},{fill_502_pct:55},{diameter:150}))
+assert.equal(pipeTest.features[1].properties.fill_pct,55)
+assert.deepEqual(pipeTest.features[1].geometry.coordinates[1],pipeTest.features[2].geometry.coordinates)
+assert(pipeTest.features.every(f=>f.properties.hypothetical))
+const wt=new Uint8Array(111000)
+wt.set([0,1,11])
+fromArrayBuffer(raster(Int32Array.from(wt,v=>(v-1)*200),wt,false,true)).then(async t=>{
+ const im=await t.getImage(),[values]=await im.readRasters()
+ assert(values[0]===-9999&&values[1]===0&&Math.abs(values[2]-.2)<1e-6)
+ console.log('Water table and pipe GIS exports passed')
+}).catch(e=>{console.error(e);process.exitCode=1})

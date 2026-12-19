@@ -1,3 +1,90 @@
+// Scenario-only subsurface models. All volumes in cubic metres, lengths in metres.
+function groundwater(cfg,cells,count,a,z,left,right,faces,inf,frames,record){
+ const sy=cfg.yieldPct/100,initial=cfg.tableCm/100,rate=cfg.recharge/3600000
+ const store=array(),space=array(),head=array(),exchange=array()
+ const map=record?new Uint8Array((frames+1)*N):null
+ let incoming=0,returned=0,elapsed=0,base=0
+ for(let k=0;k<count;k++){
+  const i=cells[k]
+  space[i]=sy*a[i];store[i]=(3-initial)*space[i];base+=store[i]
+  if(map)map[i]=Math.round(initial*100/2)+1
+ }
+ return {
+  limit(i){return Math.max(0,3*space[i]-store[i])},
+  absorb(i,x){store[i]+=x},
+  advance(dt,finish,v){
+   elapsed+=dt
+   if(elapsed<5&&!finish)return
+   // Saturated flow over the open-cell graph. Unit face spacing,
+   // constant effective transmissivity 0.00002 m²/s, closed outer edge.
+   for(let k=0;k<count;k++){
+    const i=cells[k],r=rate*elapsed*a[i]
+    incoming+=r;store[i]+=r
+    head[i]=z[i]-3+store[i]/space[i];exchange[i]=0
+   }
+   for(let f=0;f<faces;f++){
+    const i=left[f],j=right[f],delta=head[i]-head[j]
+    const donor=delta>0?i:j
+    const q=Math.min(.00002*elapsed*Math.abs(delta),.2*store[donor],.2*Math.min(space[i],space[j])*Math.abs(delta))*Math.sign(delta)
+    exchange[i]-=q;exchange[j]+=q
+   }
+   for(let k=0;k<count;k++){
+    const i=cells[k];store[i]+=exchange[i]
+    if(inf[i]<=0)continue
+    const spill=Math.max(0,(store[i]-space[i]*(3+v[i]/a[i]))/(1+sy))
+    store[i]-=spill;v[i]+=spill;returned+=spill
+   }
+   elapsed=0
+  },
+  sample(frame){
+   let total=0,saturated=0
+   for(let k=0;k<count;k++){
+    const i=cells[k],below=3-store[i]/space[i]
+    total+=store[i]
+    if(below<=1e-8)saturated+=a[i]
+    if(map)map[frame*N+i]=1+Math.round(Math.max(0,below)*50)
+   }
+   return {groundwater_change_m3:total-base,recharge_m3:incoming,seepage_m3:returned,saturated_m2:saturated}
+  },map
+ }
+}
+function underground(cfg,inlets,z,section,full){
+ // Parallel full-flow-limited linear reservoirs meeting at the lowest inlet.
+ const hub=inlets.reduce((x,y)=>z[x]<=z[y]?x:y)
+ const branches=inlets.map(i=>{
+  const length=Math.max(5,Math.hypot(i%W-hub%W,Math.floor(i/W)-Math.floor(hub/W)))
+  return {i,length,capacity:length*section,volume:0}
+ })
+ const slots=new Map(branches.map(b=>[b.i,b]))
+ let sump=0,spill=0,discharged=0
+ return {
+  hub,links:branches.map(({i,length,capacity})=>({i,length,capacity})),
+  admit(i,request){
+   const b=slots.get(i),take=Math.min(request,Math.max(0,b.capacity-b.volume))
+   b.volume+=take
+   return take
+  },
+  advance(dt,v){
+   
+   for(const b of branches){
+    b.q=b.volume*(1-Math.exp(-dt*full/b.capacity))
+
+   }
+   // Downstream head reduces conveyance. The small residual gradient permits surcharge.
+   const scale=Math.sqrt(Math.max(.01,1-sump/cfg.sump))
+   for(const b of branches)b.volume-=b.q*scale
+   for(const b of branches)sump+=b.q*scale
+   const out=Math.min(sump,cfg.outfall*dt/1000)
+   discharged+=out;sump-=out
+   const over=Math.max(0,sump-cfg.sump)
+   v[hub]+=over;spill+=over;sump-=over
+  },
+  sample(){
+   return {pipe_storage_m3:branches.reduce((s,b)=>s+b.volume,0),junction_m3:sump,
+    surcharge_m3:spill,outfall_m3:discharged,...Object.fromEntries(branches.map(b=>['fill_'+b.i+'_pct',100*b.volume/b.capacity]))}
+  }
+ }
+}
 // One-metre diffusive wave model. Raster order matches browser_domain.py.
 const N=111000, W=500, array=()=>new Float64Array(N)
 function layout(cfg,eligible,presets){
@@ -35,7 +122,7 @@ function simulate(cfg,domain,mask,record){
   cells[count++]=i
   area+=a[i]
   const paved=mask&2?paving[i]*road[i]:0
-  if(mask&1&&drains[i]){drain[i]=Math.min(capacity/1000,cfg.pipe?full:Infinity)*available;credits+=5}
+  if(mask&1&&drains[i]){drain[i]=Math.min(capacity/1000,(cfg.pipe||cfg.network)?full:Infinity)*available;credits+=5}
   if(mask&4)cap[i]=tanks[i]*depth*a[i]
   credits+=paved*.05+cap[i]*2
   n[i]=Math.fround(n[i]+paved*.009)
@@ -70,6 +157,8 @@ function simulate(cfg,domain,mask,record){
  if(pattern)ends.add(duration/2)
  if(cfg.series)for(const row of cfg.series)ends.add(row[0])
  const times=[...ends].sort((a,b)=>a-b),frames=times.length,metrics=[]
+ const gw=cfg.aquifer?groundwater(cfg,cells,count,a,z,left,right,faces,inf,frames,record&&mask===cfg.mask):null
+ const net=cfg.network&&inlets.length?underground(cfg,inlets,z,section,full):null
  const absorbed=array(),initial=(cfg.initial||0)/1000
  let initialVolume=0
  for(let k=0;k<count;k++){const i=cells[k];v[i]=initial*a[i];initialVolume+=v[i]}
@@ -86,7 +175,7 @@ function simulate(cfg,domain,mask,record){
      const C=2*kdt*(F+suction)
      potential=a[i]*C/(Math.sqrt(B*B+C)+B)
     }
-    return Math.min(supply,potential)
+    return Math.min(supply,potential,gw?gw.limit(i):Infinity)
  }
  let steps=0,total=0,infil=0,removed=0,escaped=0,released=0
  for(let frame=1;frame<=frames;frame++){
@@ -104,7 +193,7 @@ function simulate(cfg,domain,mask,record){
     let demand=0
     for(const i of inlets){
      const before=v[i]+rain[i]*factor*dt,supply=before-soilLoss(i,before,dt)
-     const head=cfg.pipe?available*.62*section*Math.sqrt(19.62*supply/a[i]):Infinity
+     const head=(cfg.pipe||cfg.network)?available*.62*section*Math.sqrt(19.62*supply/a[i]):Infinity
      pending[i]=Math.min(supply,drain[i]*dt,head*dt)
      demand+=pending[i]
     }
@@ -116,9 +205,11 @@ function simulate(cfg,domain,mask,record){
     total+=r;v[i]+=r
     const loss=soilLoss(i,v[i],dt)
     if(cfg.decay||cfg.green)absorbed[i]+=loss/a[i]
+    if(gw)gw.absorb(i,loss)
     infil+=loss;v[i]-=loss
-    const headLimit=cfg.pipe&&drain[i]?available*.62*section*Math.sqrt(19.62*v[i]/a[i]):Infinity
-    const take=Math.min(v[i],drain[i]*dt,headLimit*dt,shared?pending[i]:Infinity)
+    const headLimit=(cfg.pipe||cfg.network)&&drain[i]?available*.62*section*Math.sqrt(19.62*v[i]/a[i]):Infinity
+    const request=Math.min(v[i],drain[i]*dt,headLimit*dt,shared?pending[i]:Infinity)
+    const take=net&&request>0?net.admit(i,request):request
     removed+=take;v[i]-=take;if(take>0)volumes[i]+=take
     const release=Math.min(st[i],cap[i]/7200*dt)
     released+=release;st[i]-=release
@@ -151,6 +242,8 @@ function simulate(cfg,domain,mask,record){
     if(!(v[i]>=-1e-12)||!Number.isFinite(v[i]))throw Error('Invalid volume')
     if(v[i]<0)v[i]=0
    }
+   if(net)net.advance(dt,v)
+   if(gw)gw.advance(dt,time+dt>=span-1e-9,v)
    time+=dt
   }
   let wet=0,max=0,surface=0,stored=0,roads=0
@@ -164,15 +257,19 @@ function simulate(cfg,domain,mask,record){
     buf[frame*N+i]=x-lo===.5?lo+(lo&1):Math.round(x)
    }
   }
-  const error=initialVolume+total-infil-removed-escaped-released-surface-stored
+  const subsurface={...gw?.sample(frame),...net?.sample()}
+  const soilNet=gw?subsurface.groundwater_change_m3-subsurface.recharge_m3:infil
+  const pipeNet=net?subsurface.outfall_m3+subsurface.pipe_storage_m3+subsurface.junction_m3:removed
+  const error=initialVolume+total-soilNet-pipeNet-escaped-released-surface-stored
+  if(!Number.isFinite(error)||Math.abs(soilNet-infil+(subsurface.seepage_m3||0))>1e-5||Math.abs(pipeNet-removed+(subsurface.surcharge_m3||0))>1e-5)throw Error('Subsurface balance failed')
   if(Math.abs(error)>Math.max(1e-7,total*.001)||max>=6.55)throw Error('Simulation outside model limits')
-  metrics.push({time_s:end,...Object.fromEntries(inlets.map(i=>['inlet_'+i+'_m3',volumes[i]])),initial_m3:initialVolume,rain_rate_mm_h:factor*(cfg.series?1:rate),wet_area_m2:wet,max_depth_m:max,surface_m3:surface,storage_m3:stored,rain_m3:total,infiltration_m3:infil,drain_m3:removed,boundary_m3:escaped,release_m3:released,residual_m3:error,road_m2:roads})
+  metrics.push({time_s:end,...subsurface,...Object.fromEntries(inlets.map(i=>['inlet_'+i+'_m3',volumes[i]])),initial_m3:initialVolume,rain_rate_mm_h:factor*(cfg.series?1:rate),wet_area_m2:wet,max_depth_m:max,surface_m3:surface,storage_m3:stored,rain_m3:total,infiltration_m3:infil,drain_m3:removed,boundary_m3:escaped,release_m3:released,residual_m3:error,road_m2:roads})
   postMessage({progress:(mask?'Plan':'Baseline')+' · '+Math.round(frame*100/frames)+'%'})
  }
  const highest=key=>Math.max(...metrics.map(m=>Math.abs(m[key])))
  const startMetrics={initial_m3:initialVolume,wet_area_m2:initial>=.05?area:0,max_depth_m:initial,surface_m3:initialVolume,road_m2:initial>=.05?road.reduce((s,v,i)=>s+(a[i]?v:0),0):0}
- const summary={...cfg,pipeLimitLs:cfg.pipe?full*1000:null,start:startMetrics,name:'runBrowser'+mask,tag:'1m',mask,credits,duration,recession,depth,steps,area,dt:.5,adaptive:true,runtime:(performance.now()-start)/1000,peak:Math.max(startMetrics.wet_area_m2,highest('wet_area_m2')),maximum:Math.max(initial,highest('max_depth_m')),volume:Math.max(initialVolume,highest('surface_m3')),residual:highest('residual_m3')}
- return {result:{metrics,summary},buffer:buf.buffer}
+ const summary={...cfg,pipeLimitLs:(cfg.pipe||cfg.network)?full*1000:null,start:startMetrics,name:'runBrowser'+mask,tag:'1m',mask,credits,duration,recession,depth,steps,area,dt:.5,adaptive:true,runtime:(performance.now()-start)/1000,peak:Math.max(startMetrics.wet_area_m2,highest('wet_area_m2')),maximum:Math.max(initial,highest('max_depth_m')),volume:Math.max(initialVolume,highest('surface_m3')),residual:highest('residual_m3')}
+ return {result:{metrics,summary,network:net?{hub:net.hub,links:net.links}:null},buffer:buf.buffer,waterTable:gw?.map?.buffer}
 }
 self.onmessage=async({data:cfg})=>{
  try{
@@ -182,6 +279,9 @@ self.onmessage=async({data:cfg})=>{
   if(![5,15,30,60].includes(cfg.recovery??5)||!(Number.isFinite(cfg.tail??0)&&(cfg.tail??0)>=0&&(cfg.tail??0)<=500)||
      !(Number.isFinite(cfg.trunk??0)&&(cfg.trunk??0)>=0&&(cfg.trunk??0)<=2000)||
      !(Number.isFinite(cfg.suction??20)&&(cfg.suction??20)>=0&&(cfg.suction??20)<=150)||cfg.green&&cfg.decay)throw Error('Check recovery, soil and outlet settings')
+  function bounded(v,min,max){return Number.isFinite(v)&&v>=min&&v<=max}
+  if(cfg.aquifer&&(!bounded(cfg.tableCm,0,250)||!bounded(cfg.yieldPct,5,40)||!bounded(cfg.recharge,0,25)))throw Error('Check groundwater settings')
+  if(cfg.network&&(!(cfg.mask&1)||!bounded(cfg.sump,.1,100)||!bounded(cfg.outfall,0,500)||!bounded(cfg.diameter,50,2000)||!bounded(cfg.gradient,.1,100)))throw Error('Select stormwater inlets and check underground pipe settings')
   const response=await fetch('domain.dat')
   if(!response.ok)throw Error('Could not load campus grid')
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -190,6 +290,7 @@ self.onmessage=async({data:cfg})=>{
   const baseline=simulate(cfg,domain,0,true)
   const selected=cfg.mask?simulate(cfg,domain,cfg.mask,true):baseline
   const reference=cfg.mask?baseline.buffer:null
-  postMessage({base:baseline.result,run:selected.result,buffer:selected.buffer,reference},reference?[selected.buffer,reference]:[selected.buffer])
+  const waterTable=selected.waterTable
+  postMessage({base:baseline.result,run:selected.result,buffer:selected.buffer,reference,waterTable},[selected.buffer,reference,waterTable].filter(Boolean))
  }catch(e){postMessage({error:e.message})}
 }

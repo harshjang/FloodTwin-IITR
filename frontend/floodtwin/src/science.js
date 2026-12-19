@@ -58,15 +58,28 @@ export function geo(items,summary){
  const features=items.map(({i,...props})=>({type:'Feature',properties:{...props,scenario:summary.name,rate:summary.rate,threshold_cm:5},geometry:{type:'Point',coordinates:proj4('+proj=utm +zone=43 +datum=WGS84 +units=m','EPSG:4326',[779681.5+i%500,3307271.5-Math.floor(i/500)])}}))
  return JSON.stringify({type:'FeatureCollection',features})
 }
-export function raster(peak,a,difference=false){
+export function raster(peak,a,difference=false,table=false){
  return writeArrayBuffer(Float32Array.from(peak,(v,i)=>a[i]?v/10000:-9999),{
   width:500,height:222,ModelPixelScale:[1,1,0],ModelTiepoint:[0,0,0,779681,3307272,0],
   GTModelTypeGeoKey:1,GTRasterTypeGeoKey:1,ProjectedCSTypeGeoKey:32643,ProjLinearUnitsGeoKey:9001,
-  GDAL_NODATA:'-9999',ImageDescription:difference?'FloodTwin | selected maximum minus baseline maximum (m)':'FloodTwin | maximum sampled water depth (m)'})
+  GDAL_NODATA:'-9999',ImageDescription:table?'FloodTwin | hypothetical depth below ground (m), 0.02 m resolution, clipped at zero':difference?'FloodTwin | selected maximum minus baseline maximum (m)':'FloodTwin | maximum sampled water depth (m)'})
 }
 export function series(text){
  const rows=text.trim().split(/\r?\n/).map(s=>s.trim().split(','))
  if(/^minute/i.test(rows[0][0]))rows.shift()
  if(!rows.length||rows.length>360||rows.some(([m,r,...rest],i)=>rest.length||!r?.trim()||!Number.isInteger(+m)||+m>(360)||!(+m>+(rows[i-1]?.[0]||0))||!(+r>=0&&+r<=150)))throw Error('Use increasing end minutes (1–360) and 0–150 mm/h')
  return rows.map(([m,r])=>[+m*60,+r])
+}
+
+export function pipeGeo(network,m,summary){
+ const coords=i=>proj4('+proj=utm +zone=43 +datum=WGS84 +units=m','EPSG:4326',[779681.5+i%500,3307271.5-Math.floor(i/500)])
+ const dest=coords(network.hub)
+ const features=network.links.map(({i,length,capacity})=>({
+  type:'Feature',properties:{hypothetical:true,cell:i,time_s:m.time_s||0,model_length_m:length,
+   diameter_mm:summary.diameter,capacity_m3:capacity,fill_pct:m['fill_'+i+'_pct']||0},
+  geometry:i===network.hub?{type:'Point',coordinates:dest}:{type:'LineString',coordinates:[coords(i),dest]}
+ }))
+ features.push({type:'Feature',geometry:{type:'Point',coordinates:dest},
+  properties:{hypothetical:true,role:'junction',time_s:m.time_s||0,stored_m3:m.junction_m3||0,overflow_m3:m.surcharge_m3||0,discharged_m3:m.outfall_m3||0}})
+ return JSON.stringify({type:'FeatureCollection',features})
 }

@@ -37,14 +37,20 @@ export function daylight(root,ground){
 }
 // Software mode uses solver depths and estimated flow for colour and glints.
 // It paints the ground mesh, without geometric water displacement.
-export function tintWater(buf,frame,next,blend,flow,light,clock,rain){
+export function tintWater(buf,frame,next,blend,flow,light,clock,rain,damp){
  for(let i=0;i<frame.length;i++){
   const o=4*i,h=(frame[i]+(next[i]-frame[i])*blend)*.0001
-  if(h<.001){buf[o+3]=0;continue}
+  if(h<.001){
+   if(damp?.[i])buf.set([16,39,41,damp[i]],o)
+   else buf[o+3]=0
+   continue
+  }
   const x=i%500,z=Math.floor(i/500)
   const deep=1-Math.exp(-15*h),shadow=1-(light?.shade[i]||0)*.00145
   const v=Math.min(1,Math.hypot(flow?.[2*i]||0,flow?.[2*i+1]||0))
-  const wave=Math.sin(1.7*x+.7*z+clock*(1+v))+Math.cos(z*2.7-x*.52-clock*1.5)
+  const u=flow?.[2*i]||0,w=flow?.[2*i+1]||0
+  const wave=Math.sin(1.7*x+.7*z+clock*(1+v))+Math.cos(z*2.7-x*.52-clock*1.5)+
+   .45*v*Math.sin((x*u+z*w)/Math.max(v,.001)-clock*3)
   const glint=(6+rain*14+v*12)*wave*wave*.5
   buf[o]=(65-47*deep+glint)*shadow
   buf[o+1]=(165-89*deep+glint)*shadow

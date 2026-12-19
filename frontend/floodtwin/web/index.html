@@ -46,11 +46,24 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <label>Tank depth cm<input id="depth" inputmode="decimal" max="50" min="1" type="number" value="15"/></label>
 <select aria-label="Rainfall pattern" id="pattern"><option value="0">Steady rainfall</option><option value="1">Heavy first half</option><option value="2">Heavy second half</option></select>
 <select aria-label="Soil condition" id="soil"><option value="0">Dry · 1.75× infiltration</option><option selected="" value="1">Normal infiltration</option><option value="2">Wet · 0.25× infiltration</option></select>
-<details hidden="" id="weatherBox"><summary>Drainage, soil &amp; rainfall data</summary>
+<details hidden id="subControls"><summary>Groundwater &amp; underground pipes</summary>
+<small>Hypothetical scenarios · no surveyed water table or pipe routes.</small>
+<label><input type="checkbox" id="aquifer"/> Shallow groundwater</label>
+<div id="aquiferFields" hidden>
+<label>Depth below grade cm<input id="tableCm" type="number" min="0" max="250" value="30"></label>
+<label>Specific yield %<input id="yieldPct" type="number" min="5" max="40" value="15"></label>
+<label>External recharge mm/h<input id="recharge" type="number" min="0" max="25" value="0"></label>
+<small>External recharge continues after rain. A shallow water table can reduce absorption and cause seepage.</small></div>
+<label><input type="checkbox" id="network"/> Route through pipes</label>
+<div hidden id="networkFields">
+<label>Junction storage m³<input id="sump" type="number" min="1" max="100" value="2"></label>
+<label>Outfall L/s<input id="outfall" type="number" min="0" max="500" value="15"></label>
+<small>Uses proposed stormwater inlets. Each pipe leads to the lowest inlet. Set outfall to zero to test a blockage. Pipe diameter and slope are under Drainage.</small></div>
+</details><details hidden="" id="weatherBox"><summary>Drainage, soil &amp; rainfall data</summary>
 <label><input id="pipe" type="checkbox"/> Limit discharge by pipe &amp; head</label>
 <label>Pipe diameter mm<input id="diameter" inputmode="decimal" max="1200" min="50" type="number" value="150"/></label>
 <label>Pipe slope ‰<input id="gradient" inputmode="decimal" max="100" min="1" type="number" value="5"/></label>
-<small>One hypothetical pipe per inlet. Full-flow Manning n = 0.013 and submerged opening coefficient 0.62. No network backwater.</small>
+<small>One hypothetical pipe per inlet. Full-flow Manning n = 0.013 and submerged opening coefficient 0.62. Pipe routing always applies this limit.</small>
 <label>Blocked inlet %<input id="clog" inputmode="decimal" max="100" min="0" type="number" value="0"/></label>
 <label>Boundary outflow %<input id="outlet" inputmode="decimal" max="100" min="0" type="number" value="100"/></label>
 <label>Initial water mm<input id="initial" inputmode="decimal" max="100" min="0" type="number" value="0"/></label>
@@ -58,7 +71,7 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <small>Longer recovery periods take more time to simulate.</small>
 <label>Tailwater mm<input id="tail" type="number" min="0" max="500" value="0"/></label>
 <small>Outside water depth above each edge cell. Outflow stops below this depth. No reverse flow.</small>
-<label><input type="checkbox" id="shared"/> Limit combined inlet flow</label>
+<label><input type="checkbox" id="shared"/> Limit total intake before routing</label>
 <label id="trunkRow" hidden>Shared limit L/s<input id="trunk" type="number" min="0" max="2000" value="20"/></label>
 <small>Hypothetical shared outlet for proposed inlets. Zero closes it.</small>
 <label>Infiltration<select id="soilModel"><option value="fixed">Constant</option><option value="decay">Declining</option><option value="green">Green-Ampt</option></select></label>
@@ -78,7 +91,7 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <div class="runbar" hidden="" id="runbar"><button class="on" id="run">Simulate</button><button disabled="" id="cancel">Cancel</button><p class="muted" id="progress" role="status"></p></div>
 </section>
 <section hidden="" id="analysisPane">
-<h2>Impact at this time</h2><div id="bar"><div></div></div>
+<section id="underground" hidden><h2>Below ground · scenario</h2><p id="gwRead"></p><p id="pipeRead"></p><button id="showGW">Water table</button><button id="showNet">Pipe network</button><button id="gwTif">Water table GeoTIFF</button><button id="pipeGeo">Pipe scenario GeoJSON</button></section><h2>Impact at this time</h2><div id="bar"><div></div></div>
 <p class="muted" id="delta"></p>
 <div class="muted" id="peak"></div>
 <section hidden="" id="science"><p id="summaryLine"></p><p id="recoveryNote"></p><button id="focus">Compare peak maps</button><button id="basin">Upstream area</button><button id="terrainProfile">Terrain profile</button>
@@ -98,7 +111,7 @@ dialog{width:min(92vw,820px);max-height:90dvh;border:0;border-radius:10px;color:
 <div class="readings"><button aria-label="Toggle scenario panel" id="toggle" title="Toggle scenario panel"><svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="17"><path d="M3 4h18v16H3zM9 4v16"></path></svg><span>Controls</span></button><div id="stats" aria-label="Current simulation readings"></div></div>
 <div class="pane">
 <div aria-label="Campus flood map" id="view"></div>
-<div id="pin" hidden></div><nav aria-label="Map controls"><div class="tools"><button id="plan">2D</button><button class="on" id="orbit">3D</button><select aria-label="Map layer" id="layer"><option value="surface">Water surface</option><option value="flood">Flooded ≥ 5 cm</option><option value="map">All depths</option><option value="peak">Maximum depth</option><option value="change">Change vs baseline</option><option value="arrival">First arrival</option><option value="duration">Wet duration</option><option value="elevation">Ground height</option><option value="slope">Slope</option><option value="basins">Depressions</option><option value="catchment">Contributing area</option><option value="roads">Road depths</option><option value="contours">1 m contours</option><option value="terrain">Dry terrain</option></select></div>
+<div id="pin" hidden></div><nav aria-label="Map controls"><div class="tools"><button id="plan">2D</button><button class="on" id="orbit">3D</button><select aria-label="Map layer" id="layer"><option value="surface">Water surface</option><option id="gwOption" value="gw" disabled>Water table</option><option id="netOption" value="pipes" disabled>Pipe network</option><option value="flood">Flooded ≥ 5 cm</option><option value="map">All depths</option><option value="peak">Maximum depth</option><option value="change">Change vs baseline</option><option value="arrival">First arrival</option><option value="duration">Wet duration</option><option value="elevation">Ground height</option><option value="slope">Slope</option><option value="basins">Depressions</option><option value="catchment">Contributing area</option><option value="roads">Road depths</option><option value="contours">1 m contours</option><option value="terrain">Dry terrain</option></select></div>
 <div class="tools"><button id="flow" title="Estimated flow direction at saved depths">Flow</button><button id="rainFX" title="Illustrative rainfall during playback">Rain</button><button id="more" aria-expanded="false">Layers ▾</button></div>
 <div hidden="" id="layers"><select aria-label="Locate building or passage" class="" id="feature"><option value="">Locate feature…</option></select><button class="on" id="trees">Trees</button><button class="on" id="buildings">Buildings</button><button class="on" hidden="" id="photo">Campus image</button><label>Overlay opacity <input id="opacity" max="100" min="20" type="range" value="90"/></label></div>
 </nav>
