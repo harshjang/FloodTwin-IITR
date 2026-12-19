@@ -1,0 +1,74 @@
+name: Geospatial validation
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python 3.13.5 / ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - no-geospatial-deps
+          - raster-only
+          - fiona-only
+          - vector-only
+          - full
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13.5
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13.5"
+
+      - name: Install profile dependencies
+        shell: bash
+        run: |
+          case "${{ matrix.profile }}" in
+            no-geospatial-deps)
+              ;;
+            raster-only)
+              python -m pip install -r requirements.txt "rasterio==1.4.4"
+              ;;
+            fiona-only)
+              python -m pip install "fiona==1.10.1"
+              ;;
+            vector-only)
+              python -m pip install -r requirements-vector.txt "fiona==1.10.1" "shapely==2.1.2"
+              ;;
+            full)
+              python -m pip install -r requirements.txt -r requirements-vector.txt "rasterio==1.4.4" "fiona==1.10.1" "shapely==2.1.2"
+              ;;
+          esac
+
+      - name: Verify package import and missing optional dependencies
+        if: matrix.profile == 'no-geospatial-deps'
+        run: |
+          python -c "import importlib.util; import geospatial.validation as package; assert all(importlib.util.find_spec(name) is None for name in ('rasterio', 'fiona', 'shapely')); report = package.validate_dataset('missing.gpkg', input_type='vector'); assert report.issues[0].rule_id == 'vector.dependencies.missing'"
+          python -m unittest tests.geospatial.test_api tests.geospatial.test_manifest -v
+
+      - name: Run Rasterio-only checks
+        if: matrix.profile == 'raster-only'
+        run: python -m unittest tests.geospatial.test_raster tests.geospatial.test_api tests.geospatial.test_manifest -v
+
+      - name: Run Fiona-only missing-Shapely checks
+        if: matrix.profile == 'fiona-only'
+        run: python -m unittest tests.geospatial.test_vector.OptionalDependencyTests -v
+
+      - name: Run vector-only checks without Rasterio
+        if: matrix.profile == 'vector-only'
+        run: python -m unittest tests.geospatial.test_vector tests.geospatial.test_api tests.geospatial.test_manifest -v
+
+      - name: Run complete test suite
+        if: matrix.profile == 'full'
+        run: python -m unittest discover -s tests -t . -v
