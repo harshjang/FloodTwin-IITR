@@ -22,6 +22,9 @@ function simulate(cfg,domain,mask,record){
  const [drains,paving,tanks]=layout(cfg,eligible,[d,p,t])
  const {rate,minutes,soil,pattern,budget,extra,capacity}=cfg
  const duration=minutes*60,recession=300,depth=cfg.depth/100
+ const diameter=(cfg.diameter??150)/1000,section=Math.PI*diameter**2/4
+ const full=section*(diameter/4)**(2/3)*Math.sqrt((cfg.gradient??5)/1000)/.013
+ const available=(1-(cfg.clog||0)/100)
  const n=rough.slice(),rain=array(),inf=array(),drain=array(),cap=array()
  let credits=0,area=0
  const cells=new Int32Array(N)
@@ -30,12 +33,12 @@ function simulate(cfg,domain,mask,record){
   cells[count++]=i
   area+=a[i]
   const paved=mask&2?paving[i]*road[i]:0
-  if(mask&1&&drains[i]){drain[i]=capacity/1000;credits+=5}
+  if(mask&1&&drains[i]){drain[i]=Math.min(capacity/1000,cfg.pipe?full:Infinity)*available;credits+=5}
   if(mask&4)cap[i]=tanks[i]*depth*a[i]
   credits+=paved*.05+cap[i]*2
   n[i]=Math.fround(n[i]+paved*.009)
   inf[i]=a[i]*Math.fround(soilRate[i]+paved*extra)*[1.75,1,.25][soil]/3600000
-  rain[i]=catchment[i]/3600000*rate
+  rain[i]=catchment[i]/3600000*(cfg.series?1:rate)
  }
  if(credits>budget+1e-6)throw Error('Insufficient budget')
  // Store each shared face once. Limit flux using both open cell areas.
@@ -53,15 +56,27 @@ function simulate(cfg,domain,mask,record){
   const i=cells[k]
   face(i,i+1,east[i]);face(i,i+W,south[i])
  }
+ const inlets=Array.from(cells.subarray(0,count)).filter(i=>drain[i]>0)
+ const volumes=array()
  const v=array(),st=array(),eta=array(),out=array(),boundary=array()
- const frames=(duration+recession)/30,metrics=[]
+ // Coarsen only the reporting cadence for long storms. Always split at forcing changes.
+ const cadence=minutes<=60?30:minutes<=180?120:300
+ const ends=new Set([duration,duration+recession])
+ for(let t=cadence;t<duration+recession;t+=cadence)ends.add(t)
+ if(pattern)ends.add(duration/2)
+ if(cfg.series)for(const row of cfg.series)ends.add(row[0])
+ const times=[...ends].sort((a,b)=>a-b),frames=times.length,metrics=[]
+ const absorbed=array(),initial=(cfg.initial||0)/1000
+ let initialVolume=0
+ for(let k=0;k<count;k++){const i=cells[k];v[i]=initial*a[i];initialVolume+=v[i]}
  const buf=new Uint16Array(record?(frames+1)*N:0)
+ if(record)for(let k=0;k<count;k++)buf[cells[k]]=Math.round(initial*10000)
  let steps=0,total=0,infil=0,removed=0,escaped=0,released=0
  for(let frame=1;frame<=frames;frame++){
-  const end=frame*30,early=end<=duration/2
-  const factor=end>duration?0:!pattern?1:early===(pattern===1)?1.5:.5
-  for(let time=0;time<30-1e-9;steps++){
-   let dt=Math.min(.5,30-time),peak=1e-9
+  const end=times[frame-1],span=end-(times[frame-2]||0),early=end<=duration/2
+  const factor=end>duration?0:cfg.series?cfg.series.find(row=>row[0]>=end)[1]:!pattern?1:early===(pattern===1)?1.5:.5
+  for(let time=0;time<span-1e-9;steps++){
+   let dt=Math.min(.5,span-time),peak=1e-9
    for(let k=0;k<count;k++){
     const i=cells[k]
     peak=Math.max(peak,(v[i]+rain[i]*factor*dt)/a[i])
@@ -70,17 +85,21 @@ function simulate(cfg,domain,mask,record){
    for(let k=0;k<count;k++){
     const i=cells[k],r=rain[i]*factor*dt
     total+=r;v[i]+=r
-    const loss=Math.min(v[i],inf[i]*dt)
+    // Optional exponential decline to 25% of the chosen capacity after cumulative infiltration.
+    const f=cfg.decay?.25+.75*Math.exp(-absorbed[i]/.015):1
+    const loss=Math.min(v[i],inf[i]*dt*f)
+    if(cfg.decay)absorbed[i]+=loss/a[i]
     infil+=loss;v[i]-=loss
-    const take=Math.min(v[i],drain[i]*dt)
-    removed+=take;v[i]-=take
+    const headLimit=cfg.pipe&&drain[i]?available*.62*section*Math.sqrt(19.62*v[i]/a[i]):Infinity
+    const take=Math.min(v[i],drain[i]*dt,headLimit*dt)
+    removed+=take;v[i]-=take;if(take>0)volumes[i]+=take
     const release=Math.min(st[i],cap[i]/7200*dt)
     released+=release;st[i]-=release
     const fill=Math.min(v[i],Math.max(0,cap[i]-st[i]))
     st[i]+=fill;v[i]-=fill
     const h=v[i]/a[i]
     eta[i]=z[i]+h
-    out[i]=boundary[i]=b[i]?b[i]*h**(5/3)*Math.sqrt(h)/n[i]:0
+    out[i]=boundary[i]=b[i]?(cfg.outlet??100)/100*b[i]*h**(5/3)*Math.sqrt(h)/n[i]:0
    }
    for(let f=0;f<faces;f++){
     const i=left[f],j=right[f],h=Math.max(eta[i],eta[j])-sill[f]
@@ -118,25 +137,29 @@ function simulate(cfg,domain,mask,record){
     buf[frame*N+i]=x-lo===.5?lo+(lo&1):Math.round(x)
    }
   }
-  const error=total-infil-removed-escaped-released-surface-stored
+  const error=initialVolume+total-infil-removed-escaped-released-surface-stored
   if(Math.abs(error)>Math.max(1e-7,total*.001)||max>=6.55)throw Error('Simulation outside model limits')
-  metrics.push({time_s:end,wet_area_m2:wet,max_depth_m:max,surface_m3:surface,storage_m3:stored,rain_m3:total,infiltration_m3:infil,drain_m3:removed,boundary_m3:escaped,release_m3:released,residual_m3:error,road_m2:roads})
+  metrics.push({time_s:end,...Object.fromEntries(inlets.map(i=>['inlet_'+i+'_m3',volumes[i]])),initial_m3:initialVolume,rain_rate_mm_h:factor*(cfg.series?1:rate),wet_area_m2:wet,max_depth_m:max,surface_m3:surface,storage_m3:stored,rain_m3:total,infiltration_m3:infil,drain_m3:removed,boundary_m3:escaped,release_m3:released,residual_m3:error,road_m2:roads})
   postMessage({progress:(mask?'Plan':'Baseline')+' · '+Math.round(frame*100/frames)+'%'})
  }
  const highest=key=>Math.max(...metrics.map(m=>Math.abs(m[key])))
- const summary={...cfg,name:'runBrowser'+mask,tag:'1m',mask,credits,duration,recession,depth,steps,area,dt:.5,adaptive:true,runtime:(performance.now()-start)/1000,peak:highest('wet_area_m2'),maximum:highest('max_depth_m'),volume:highest('surface_m3'),residual:highest('residual_m3')}
+ const startMetrics={initial_m3:initialVolume,wet_area_m2:initial>=.05?area:0,max_depth_m:initial,surface_m3:initialVolume,road_m2:initial>=.05?road.reduce((s,v,i)=>s+(a[i]?v:0),0):0}
+ const summary={...cfg,pipeLimitLs:cfg.pipe?full*1000:null,start:startMetrics,name:'runBrowser'+mask,tag:'1m',mask,credits,duration,recession,depth,steps,area,dt:.5,adaptive:true,runtime:(performance.now()-start)/1000,peak:Math.max(startMetrics.wet_area_m2,highest('wet_area_m2')),maximum:Math.max(initial,highest('max_depth_m')),volume:Math.max(initialVolume,highest('surface_m3')),residual:highest('residual_m3')}
  return {result:{metrics,summary},buffer:buf.buffer}
 }
 self.onmessage=async({data:cfg})=>{
  try{
-  if(!Number.isInteger(cfg.minutes)||cfg.minutes<1||cfg.minutes>60||!(cfg.rate>=0&&cfg.rate<=150))throw Error('Check storm settings')
+  if(!Number.isInteger(cfg.minutes)||cfg.minutes<1||cfg.minutes>360||!(cfg.rate>=0&&cfg.rate<=150))throw Error('Check storm settings')
+  if(cfg.series&&(!Array.isArray(cfg.series)||!cfg.series.length||cfg.series.length>360||cfg.series.at(-1)[0]!==cfg.minutes*60||cfg.series.some(([end,r],i)=>!Number.isInteger(end)||end<=(cfg.series[i-1]?.[0]||0)||!Number.isFinite(r)||r<0||r>150)))throw Error('Invalid rainfall series')
+  if(![cfg.initial??0,cfg.clog??0,cfg.outlet??100].every(x=>Number.isFinite(x)&&x>=0&&x<=100))throw Error('Invalid drainage or water setting')
   const response=await fetch('domain.dat')
   if(!response.ok)throw Error('Could not load campus grid')
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   if(bytes.byteLength!==13*N*8)throw Error('Incomplete grid')
   const domain=Array.from({length:13},(_,i)=>new Float64Array(bytes,i*N*8,N))
-  const baseline=simulate(cfg,domain,0,!cfg.mask)
+  const baseline=simulate(cfg,domain,0,true)
   const selected=cfg.mask?simulate(cfg,domain,cfg.mask,true):baseline
-  postMessage({base:baseline.result,run:selected.result,buffer:selected.buffer},[selected.buffer])
+  const reference=cfg.mask?baseline.buffer:null
+  postMessage({base:baseline.result,run:selected.result,buffer:selected.buffer,reference},reference?[selected.buffer,reference]:[selected.buffer])
  }catch(e){postMessage({error:e.message})}
 }

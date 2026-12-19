@@ -1,3 +1,6 @@
+import drainage from './drainage.json'
+import {motion} from './motion.js'
+import {grid,currents,clusters,buildings,geo,raster,series} from './science.js'
 import {agreement} from './agreement.js'
 import {makeSurface} from './water.js'
 import {graph,derived,paint,locate,label,save} from './features.js'
@@ -59,6 +62,7 @@ function render(now=0){
   const blend=timer?Math.min(1,(now-lastFrame)*parseInt($('speed').value)/500):0
   waves.tick(now,blend);lastTick=now;dirty=true
  }
+ if(camera&&(dirty||timer))effects.render(camera,now,!!timer,$('flow').classList.contains('on'),$('rainFX').classList.contains('on'))
  if(dirty&&camera){
  const width=camera.isOrthographicCamera?(camera.right-camera.left)/camera.zoom:2*camera.position.distanceTo(ctrl.target)*Math.tan(camera.fov*Math.PI/360)*camera.aspect
  const metres=[1,2,5,10,20,50,100,200,500].filter(n=>n*host.clientWidth/width<=110).pop()||1
@@ -80,6 +84,199 @@ function view(plan){
  ctrl=new OrbitControls(camera,gl.domElement);ctrl.target.set(250,3,111);ctrl.maxPolarAngle=1.48;ctrl.enableRotate=!plan;ctrl.minDistance=4;ctrl.maxDistance=2200;ctrl.maxZoom=45;ctrl.minZoom=.45;ctrl.addEventListener('change',draw);ctrl.update();resize()
  $('plan').classList.toggle('on',plan);$('orbit').classList.toggle('on',!plan)
 }
+let domain,groups={},profileStart=-1,forecastSource='',direction,comparison,forecastText=''
+const effects=motion(host)
+let tips=0,basinCells=null
+const guide=['Choose a rainfall scenario. The test storm supplies 15 mm over 15 minutes.','Move the timeline back and press Play. Flow estimates direction, and Rain shows intensity.','Select mitigation measures to compare against the same storm. Check the credit budget.','Open Spatial analysis to compare maps, inspect hotspots or save a GIS file.','Use Grid check to review uncertainty. Results are for research and require field calibration.']
+function tip(i){tips=i;$('guidance').hidden=i>=guide.length;$('tip').textContent=guide[i]||''}
+$('tour').onclick=()=>tip(0)
+$('nextTip').onclick=()=>tip(tips+1)
+$('endTip').onclick=()=>tip(guide.length)
+$('suggest').onclick=()=>{
+ const picked=[]
+ for(const row of groups.wet){
+  const x=row.i%500,y=Math.floor(row.i/500)
+  let best=-1
+  for(let b=Math.max(0,y-8);b<=Math.min(221,y+8);b++)for(let a=Math.max(0,x-8);a<=Math.min(499,x+8);a++){
+   const j=b*500+a
+   if(!(eligible[j]&1)||fields.peak[j]<500||picked.some(([,i])=>Math.hypot(i%500-a,Math.floor(i/500)-b)<12))continue
+   if(best<0||fields.peak[j]>fields.peak[best])best=j
+  }
+  if(best>=0&&picked.length<Math.floor(budget()/5))picked.push([1,best])
+  if(picked.length===8)break
+ }
+ $('suggestion').textContent=picked.length?picked.map(([,i])=>'E '+(779681.5+i%500)+' N '+(3307271.5-Math.floor(i/500))).join(' · ')+'. Screening only. Check outlets and test the sites.':'No eligible wet cells within budget.'
+}
+$('basin').onclick=async()=>{
+ if(basinCells){basinCells=null;$('basin').textContent='Upstream area';update();return}
+ if(probe<0||!domain[1][probe]){$('inspect').textContent='Click active ground first';return}
+ const raw=Uint8Array.from(atob(drainage),c=>c.charCodeAt(0))
+ const dir=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+ const queue=[probe],seen=new Set(queue)
+ for(const i of queue)for(const [j,k] of [[i+500,1],[i-1,2],[i-500,3],[i+1,4]]){
+  if(Math.abs(i%500-j%500)<=1&&dir[j]===k&&!seen.has(j)){seen.add(j);queue.push(j)}
+ }
+ basinCells=queue;$('basin').textContent='Clear upstream area';update()
+}
+function toggle(id){$(id).classList.toggle('on');draw()}
+for(const id of ['flow','rainFX'])$(id).onclick=()=>{toggle(id);update()}
+$('present').onclick=()=>{
+ $('panel').classList.toggle('hidden')
+ $('present').textContent=$('panel').classList.contains('hidden')?'Exit':'Present'
+}
+$('printMap').onclick=$('print').onclick=()=>window.print()
+$('aclose').onclick=()=>$('analysis').close()
+$('terrainProfile').onclick=()=>{
+ profileStart=-2
+ $('inspect').textContent='Click two terrain points for a profile'
+}
+function trace(){
+ if(!active||probe<0)return
+ const c=$('hydro'),g=c.getContext('2d'),peak=fields.peak[probe]/100
+ const times=[0,...active.metrics.map(x=>x.time_s)]
+ g.clearRect(0,0,500,130)
+ g.beginPath()
+ let last=0,first=-1
+ for(let k=0;k<times.length;k++){
+  const v=depth[k*111000+probe]/100
+  if(v>=5){last=k;if(first<0)first=k}
+  g.lineTo(times[k]*500/times.at(-1),120-v*110/Math.max(1,peak))
+ }
+ g.lineWidth=4;g.strokeStyle='#008575';g.stroke()
+ const x=times[+seek.value]*500/times.at(-1)
+ g.fillStyle='#c66526';g.fillRect(x,0,3,130)
+ $('history').textContent='Peak '+fmt(peak)+' cm · '+(first<0?'Below 5 cm':('First ≥5 cm at '+fmt(times[first]/60)+' min · '+(last===times.length-1?'Still wet at end':'Below again by '+fmt(times[last+1]/60)+' min')))
+}
+function profile(i){
+ if(profileStart===-2){profileStart=i;$('inspect').textContent='Click the end of the section';return}
+ const j=profileStart;profileStart=-1
+ const dx=i%500-j%500,dy=Math.floor(i/500)-Math.floor(j/500),len=Math.hypot(dx,dy)
+ const g=$('compare').getContext('2d'),samples=[]
+ for(let k=0;k<=500;k++){
+  const l=j+Math.round(dx*k/500)+500*Math.round(dy*k/500)
+  samples.push([ground[l],depth[+seek.value*111000+l]/10000])
+ }
+ const values=samples.filter(([v])=>v>-9000)
+ if(!values.length){$('inspect').textContent='No terrain on this section';return}
+ const low=Math.min(...values.map(([v])=>v)),high=Math.max(...values.map(([v,h])=>v+h))
+ const y=v=>410-(v-low)*370/Math.max(.01,high-low)
+ g.clearRect(0,0,1000,444)
+ samples.forEach(([v,h],k)=>{
+  if(v< -9000)return
+  g.fillStyle='#729a81';g.fillRect(k*2,y(v),2,444-y(v))
+  if(h){g.fillStyle='#117ac4';g.fillRect(k*2,y(v+h),2,Math.max(1,y(v)-y(v+h)))}
+ })
+ $('atitle').textContent='Terrain section · '+fmt(len)+' m'
+ $('explain').textContent='Start → end · elevation '+low.toFixed(2)+' to '+high.toFixed(2)+' m · vertical scale exaggerated'
+ $('caption').textContent='Green ground · blue water at '+$('time').textContent+' · gaps indicate missing terrain'
+ $('analysis').showModal()
+}
+function rank(){
+ const type=$('kind').value,list=groups[type]||[]
+ $('rankHint').textContent=list.length+' total · '+({wet:'Largest connected footprints ever ≥5 cm',street:'Connected road patches ≥50% road cover, ever ≥5 cm',building:'Peak within 2 m outside estimated walls, not indoor depth'})[type]
+ $('rank').replaceChildren()
+ for(const [k,v] of list.slice(0,10).entries()){
+  const b=document.createElement('button'),a=document.createElement('strong')
+  b.append(v.id||((k+1)+'. '+fmt(type==='wet'?v.area:v.road)+' m²'))
+  a.textContent=fmt(v.cm)+' cm';b.append(a)
+  b.onclick=()=>{
+   probe=v.i;view(true)
+   ctrl.target.set(probe%500+.5,3,Math.floor(probe/500)+.5)
+   camera.position.set(ctrl.target.x,600,ctrl.target.z);camera.zoom=5;ctrl.update();camera.updateProjectionMatrix()
+   $('layer').value='peak';$('trace').open=true;update()
+   if(innerWidth<=650)$('panel').classList.add('hidden')
+  }
+  $('rank').append(b)
+ }
+}
+$('kind').onchange=rank
+$('geo').onclick=()=>{
+ const items=Object.entries(groups).flatMap(([type,rows])=>rows.map(r=>({...r,type})))
+ if(active.summary.points?.length){
+  for(const [kind,i] of active.summary.points)items.push({type:'measure',measure:({1:'inlet',2:'pavement',4:'detention'})[kind],i})
+ }else for(const [name,x,y,z] of sites)if(active.summary.mask&({Inlet:1,Pavement:2,Detention:4})[name])items.push({type:'measure',measure:name,i:Math.floor(z)*500+Math.floor(x)})
+ save(active.summary.name+'.geojson',new Blob([geo(items,active.summary)],{type:'application/geo+json'}))
+}
+$('tiff').onclick=()=>save(active.summary.name+'-peak-m.tif',new Blob([raster(fields.peak,domain[1])],{type:'image/tiff'}))
+function costEstimate(){
+ if(!active||!domain)return
+ const s=active.summary,inputs=['ri','rp','rt','rb'].map(id=>$(id).value)
+ if(inputs.some(v=>v===''||+v<0)){ $('rupees').textContent='Enter all four estimates to compare saved options.';return }
+ const [ri,rp,rt,rb]=inputs.map(Number)
+ const costs=r=>{
+  const placed=r.points?.length?locate(r.points,eligible,road,r.depth*100).used:null
+  let total=0
+  for(let i=0;i<111000;i++){
+   if(r.mask&1&&(placed?placed[i]===1:domain[9][i]))total+=ri
+   if(r.mask&2&&(placed?placed[i]===2:domain[10][i]))total+=rp*domain[8][i]
+   if(r.mask&4&&(placed?placed[i]===4:domain[11][i]))total+=rt*r.depth*domain[1][i]
+  }
+  return total
+ }
+ const options=s.name.startsWith('run')?[baseline.summary,s]:s.name.startsWith('era')?catalog.era:catalog.design
+ const best=options.map(r=>({...r,cost:costs(r)})).filter(r=>r.cost<=rb).sort((a,b)=>a.peak-b.peak||a.cost-b.cost)[0]
+ const cost=costs(s),savedArea=baseline.summary.peak-s.peak
+ $('rupees').textContent='Displayed plan ₹'+fmt(cost)+(cost>rb?' · over budget':'')+(savedArea>0?' · ₹'+fmt(cost/savedArea)+' per m² peak reduction':'')+'. Lowest peak within ₹'+fmt(rb)+' across available runs — '+label(best.mask)+' (₹'+fmt(best.cost)+').'
+}
+for(const id of ['ri','rp','rt','rb'])$(id).onchange=costEstimate
+$('focus').onclick=()=>{
+ const g=$('compare').getContext('2d')
+ g.clearRect(0,0,1000,444)
+ for(let j=0;j<2;j++){
+  const tmp=document.createElement('canvas');tmp.width=500;tmp.height=222
+  const image=new Uint8Array(444000)
+  const vals=j?fields.peak:comparison
+  paint(image,'peak',vals,ground,{peak:vals},1,0)
+  for(let i=0;i<111000;i++)if(!image[i*4+3]&&domain[1][i])image.set(road[i]>32?[148,168,177,255]:[200,220,207,255],i*4)
+  tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image.buffer),500),0,0)
+  g.drawImage(tmp,j*500,85,496,221)
+  const r=j?active.summary:baseline.summary
+  g.fillStyle='#103747';g.font='bold 24px sans-serif';g.fillText((j?'Selected · ':'Reference · ')+label(r.mask),j*500+14,54)
+  g.font='22px sans-serif';g.fillText(fmt(r.peak)+' m² peak · '+fmt(r.maximum*100)+' cm max',j*500+14,350)
+ }
+ $('atitle').textContent='Maximum water depth · '+fmt(active.summary.rate)+' mm/h'
+ $('explain').textContent='North up · cell maxima across all samples · cyan 0.1–1, light blue 1–5, blue 5–15, purple ≥15 cm.'
+ $('caption').textContent='Change in peak simultaneous flooded area ≥5 cm · '+fmt(active.summary.peak-baseline.summary.peak)+' m². Research scenarios only.'
+ $('analysis').showModal()
+}
+const settingIds=['storm','rate','minutes','pattern','soil','capacity','depth','extra','budget','clog','outlet','initial','series','diameter','gradient']
+$('saveRun').onclick=()=>{
+ try{localStorage.setItem('ft-scenario4',JSON.stringify({values:settingIds.map(id=>$(id).value),points,mask:maskNow(),pipe:$('pipe').checked,decay:$('decay').checked}));$('saved').textContent='Settings saved on this device.'}catch{$('saved').textContent='Device storage unavailable.'}
+}
+$('recall').onclick=()=>{
+ try{
+  const cfg=JSON.parse(localStorage.getItem('ft-scenario4'))
+  locate(cfg.points,eligible,road,15)
+  settingIds.forEach((id,i)=>$(id).value=cfg.values[i])
+  $('pipe').checked=!!cfg.pipe;$('decay').checked=cfg.decay;points=cfg.points;boxes.forEach(b=>b.checked=!!(cfg.mask&+b.value))
+  forecastText='';$('weatherNote').textContent='Restored values are saved scenarios.';syncPoints()
+  $('saved').textContent=customMode()?'Settings restored. Run comparison to compute.':'Settings restored.'
+ }catch{$('saved').textContent='No usable saved settings.'}
+}
+$('clearRain').onclick=()=>{$('series').value='';forecastText='';$('fileRain').value='';$('weatherNote').textContent='Using manual settings.';changed()}
+$('fileRain').onchange=async e=>{
+ try{
+ const f=e.target.files[0];if(!f||f.size>20000)throw Error('Select a CSV up to 20 kB')
+ const t=await f.text();series(t);$('series').value=t;forecastText='';changed();$('weatherNote').textContent='Imported rainfall series.'
+ }catch(e){$('weatherNote').textContent=e.message}
+}
+$('forecast').onclick=async()=>{
+ $('forecast').disabled=true;$('weatherNote').textContent='Fetching forecast…'
+ try{
+  const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=29.863&longitude=77.899&hourly=rain&forecast_days=2&timeformat=unixtime&timezone=GMT',{signal:AbortSignal.timeout(12000)})
+  if(!r.ok)throw Error()
+  const {hourly}=await r.json(),now=Date.now()/1000
+  const i=hourly.time.findIndex(t=>t>=now+3600)
+  const vals=hourly.rain.slice(i,i+6)
+  if(i<0||vals.length!==6||vals.some(v=>!Number.isFinite(v)||v<0||v>150))throw Error()
+  if(job){$('weatherNote').textContent='Forecast received while solving. Request again after completion.';return}
+  forecastSource='Open-Meteo · 6 h starting '+new Date((hourly.time[i]-3600)*1000).toISOString().slice(0,16)+' UTC · fetched '+new Date().toISOString().slice(0,16)+' UTC'
+  forecastText=vals.map((v,k)=>(k+1)*60+','+v).join('\n')
+  $('series').value=forecastText;$('weatherNote').textContent=forecastSource;changed()
+ }catch{$('weatherNote').textContent='Forecast unavailable. Existing inputs retained. Use a CSV or manual storm.'}
+ finally{$('forecast').disabled=false}
+}
+
 view(false);new ResizeObserver(resize).observe(host);render()
 $('orbit').onclick=()=>view(false);$('plan').onclick=()=>view(true);$('home').onclick=()=>view(camera.isOrthographicCamera)
 $('toggle').onclick=()=>$('panel').classList.toggle('hidden')
@@ -129,6 +326,7 @@ function compute(cfg){
  })
 }
 async function load(initial=false){
+ basinCells=null;$('basin').textContent='Upstream area';$('suggestion').textContent=''
  const custom=$('storm').value==='custom'
  $('custom').classList.toggle('hidden',!custom)
  if(custom&&!customKey){$('loading').classList.add('hidden');++seq;stop();editor();showSites(maskNow());update();$('desc').textContent='Map retains the last completed result until a new run finishes.';return}
@@ -139,20 +337,28 @@ async function load(initial=false){
  let base=era?'era0':'base0',key=era?'era'+mask:mask?'plan'+mask:base
  $('loading').textContent='Loading simulation…';$('loading').classList.remove('hidden')
  if(custom){base=customKey+"0";key=customKey+mask}
- let [r,b,data]=custom&&inBrowser?[computed.run,computed.base,computed.buffer]:await Promise.all([read(key+'.json'),read(base+'.json'),read(key+'.bin',true)])
+ let [r,b,data,reference]=custom&&inBrowser?[computed.run,computed.base,computed.buffer,computed.reference]:await Promise.all([read(key+'.json'),read(base+'.json'),read(key+'.bin',true),inBrowser&&mask?read(base+'.bin',true):null])
  if(id!==seq)return
  active=r;baseline=b;depth=new Uint16Array(data)
  if(depth.length!==111000*(r.metrics.length+1))throw Error('Incomplete depth frames')
  let fraction=initial?.75:+seek.value/+seek.max
  seek.max=r.metrics.length;seek.value=initial?30:Math.round(fraction*r.metrics.length)
- $('desc').textContent=custom?r.summary.rate+' mm/h · '+r.summary.duration/60+' min + 5 min recession':era?'10 July 2026 · 20–21 UTC. Regional reanalysis, dry start. Upgrades switch as a group.':'15 min rain + 5 min recession. Hypothetical storm on dry ground.'
- fields=derived(depth,111000);quote()
+ $('desc').textContent=custom?fmt(r.summary.rate)+' mm/h · '+r.summary.duration/60+' min + 5 min recession':era?'10 July 2026 · 20–21 UTC. Regional reanalysis, dry start. Upgrades switch as a group.':'15 min rain + 5 min recession. Hypothetical storm on dry ground.'
+ fields=derived(depth,111000,r.metrics);quote()
+ if(domain){
+  $('science').hidden=false
+  comparison=reference?derived(new Uint16Array(reference),111000,b.metrics).peak:fields.peak
+  groups={wet:clusters(fields.peak,domain[1],domain[8]),street:clusters(fields.peak,domain[1],domain[8],true),building:buildings(fields.peak)}
+  rank();costEstimate()
+  $('summaryLine').textContent=fmt(r.summary.rate*r.summary.duration/3600)+' mm total rain · '+groups.building.length+' building surroundings reached 5 cm'
+  
+ }
  $('peak').textContent='Peak area '+fmt(r.summary.peak)+' m² · Max depth '+fmt(r.summary.maximum*100)+' cm'
  showSites(mask);update();$('loading').classList.add('hidden')
 }
 function update(){
  if(!active)return
- const k=+seek.value,m=active.metrics[k-1]||{},b=baseline.metrics[k-1]||{},t=m.time_s||0
+ const k=+seek.value,m=active.metrics[k-1]||active.summary.start||{},b=baseline.metrics[k-1]||baseline.summary.start||{},t=m.time_s||0
  const frame=depth.subarray(k*111000,(k+1)*111000)
 
  const mode=$('layer').value,tool=toolNow()
@@ -160,9 +366,25 @@ function update(){
  waves.surface.visible=mode==='surface'&&!tool
  lastFrame=performance.now()
  const rate=active.summary.rate*(active.summary.pattern?(t<active.summary.duration/2?1.5:.5):1)
- const intensity=active.summary.pattern===2?2*active.summary.rate-rate:rate
- waves.frame(frame,next,t<active.summary.duration?Math.min(1,intensity/60):0)
- paint(buf,mode,frame,ground,fields,active.metrics.length,tool,eligible,zones)
+ const intensity=active.summary.series?.find(([end])=>end>t)?.[1]??(active.summary.pattern===2?2*active.summary.rate-rate:rate)
+ direction=domain?currents(frame,domain,active.summary,active.summary.points?.length?locate(active.summary.points,eligible,road,active.summary.depth*100).used:null):null
+ const drains=[]
+ const previous=active.metrics[k-2]||{}
+ for(const key of Object.keys(m))if(key.startsWith('inlet_')&&m[key]>(previous[key]||0)){
+  const i=Number(key.split('_')[1])
+  drains.push([i%500+.5,ground[i]-211+frame[i]/10000+.15,Math.floor(i/500)+.5])
+ }
+ effects.frame(direction,frame,ground,t<active.summary.duration?intensity:0,drains)
+ waves.frame(frame,next,t<active.summary.duration?Math.min(1,intensity/60):0,direction)
+ paint(buf,mode==="roads"?"map":mode,frame,ground,fields,active.metrics.at(-1).time_s,tool,eligible,zones)
+ if(!tool&&mode==='roads')for(let i=0;i<111000;i++){
+  if(road[i]<32)buf[4*i+3]=0
+  else if(frame[i]<10)buf.set([108,125,132,170],i*4)
+ }
+ if(!tool&&mode==='contours')for(let i=0;i<111000;i++){
+  if(ground[i]<-9000)continue
+  for(const j of [i+1,i+500])if(ground[j]>-9000&&Math.abs(i%500-j%500)<2&&Math.floor(ground[i])!==Math.floor(ground[j]))buf.set([25,74,78,235],i*4)
+ }
  if(layers[mode]&&!tool){
   const [values,cap]=layers[mode]
   for(let i=0;i<frame.length;i++){
@@ -175,19 +397,27 @@ function update(){
  const key=$('legend')
  key.innerHTML=tool?'Green · eligible　 Orange · placed':mode==='surface'?'Surface · true depth / click to measure':mode==='terrain'?'Source terrain':mode==='elevation'?'Ground · blue 211 m to gold 220 m':mode==='arrival'||mode==='duration'?'≥ 5 cm · blue 0 to gold '+(active.summary.duration+active.summary.recession)/60+' min':mapLegend
  if(layers[mode]&&!tool)key.textContent=layers[mode][2]
+ if(!tool&&mode==='contours')key.textContent='Ground contours · 1 m interval'
+ if(!tool&&mode==='roads')key.innerHTML='Road ≥50% · '+mapLegend
+ if($('flow').classList.contains('on'))key.append(' · Estimated direction'+(drains.length?' · Orange rings = inlet uptake':''))
+ if(basinCells&&!tool){
+  for(const j of basinCells)buf.set([236,145,35,213],j*4)
+  key.textContent='Orange · static D4 upstream footprint '+fmt(basinCells.length)+' m²'
+ }
  graph($('chart'),baseline,active,k)
  tex.needsUpdate=true;draw()
- $('stage').textContent=t>active.summary.duration?'Recession':'Rain · '+intensity+' mm/h'
+ $('stage').textContent=t>=active.summary.duration?'Recession':'Rain · '+intensity+' mm/h'
  $('time').textContent=[t,active.summary.duration+active.summary.recession].map(x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0')).join(' / ')
  $('stats').innerHTML=[['Area ≥ 5 cm',m.wet_area_m2,'m²'],['Road ≥ 5 cm',m.road_m2,'m²'],['Surface water',m.surface_m3,'m³'],['Deepest cell',(m.max_depth_m||0)*100,'cm']].map(([n,x,u])=>'<div>'+n+'<b>'+fmt(x)+' '+u+'</b></div>').join('')
  const pct=100*(m.wet_area_m2||0)/active.summary.area
  $('bar').firstElementChild.style.width=pct+'%'
  $('delta').textContent=fmt(pct)+'% of '+fmt(active.summary.area)+' m² · '+fmt((m.wet_area_m2||0)-(b.wet_area_m2||0))+' m² change from baseline'
- $('ledger').innerHTML=['rain','infiltration','boundary','drain','storage','release','residual'].map(x=>x+'　'+(m[x+'_m3']||0).toFixed(3)).join('<br>')
+ $('ledger').innerHTML=['initial','rain','infiltration','boundary','drain','storage','release','residual'].map(x=>x+'　'+(m[x+'_m3']||0).toFixed(3)).join('<br>')
  inspect()
 }
 function inspect(){
  if(probe<0)return
+ trace()
  const x=probe%500,z=Math.floor(probe/500)
  const slope=layers.slope[0][probe]
  $('inspect').innerHTML='E '+(779681.5+x)+' · N '+(3307271.5-z)+'<br>'+(ground[probe]<-9000?'Inactive cell':'Ground '+ground[probe].toFixed(2)+' m · <b>'+(depth[+seek.value*111000+probe]/100).toFixed(2)+' cm</b><br>'+(road[probe]>32?'Road · ':'')+(slope>=0?'Slope '+slope.toFixed(1)+'°':'')+' · Peak '+(fields.peak[probe]/100).toFixed(1)+' cm')
@@ -199,11 +429,11 @@ host.onpointerup=e=>{
  ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera)
  if(flat){
   const x=Math.floor(ray.ray.origin.x),y=Math.floor(ray.ray.origin.z)
-  if(x>=0&&x<500&&y>=0&&y<222){probe=y*500+x;if(toolNow())place(probe);inspect()}
+  if(x>=0&&x<500&&y>=0&&y<222){probe=y*500+x;if(profileStart!==-1){profile(probe);return}if(toolNow())place(probe);inspect()}
   return
  }
  const hit=ray.intersectObject(terrain)[0]
- if(hit){probe=Math.min(221,Math.floor(hit.point.z))*500+Math.min(499,Math.floor(hit.point.x));if(toolNow())place(probe);inspect()}
+ if(hit){probe=Math.min(221,Math.floor(hit.point.z))*500+Math.min(499,Math.floor(hit.point.x));if(profileStart!==-1){profile(probe);return}if(toolNow())place(probe);inspect()}
 }
 seek.oninput=()=>{stop();update()}
 $('play').onclick=()=>{
@@ -214,7 +444,7 @@ $('play').onclick=()=>{
  timer=setInterval(()=>{seek.value=+seek.value+1;update();if(seek.value===seek.max)stop()},500/parseInt($('speed').value))
 }
 $('speed').onchange=()=>{if(timer){stop();$('play').click()}}
-function changed(){if(customMode())$('progress').textContent='';customKey='';load().catch(fail)}
+function changed(){if(customMode())$('progress').textContent='';customKey='';computed=null;load().catch(fail)}
 $('storm').onchange=()=>{if(!customMode())$('tool').value=0;changed()}
 $('custom').oninput=changed
 async function post(url,cfg){
@@ -225,12 +455,22 @@ $('cancel').onclick=async()=>{if(cancelWorker)return cancelWorker();if(job&&!inB
 $('run').onclick=async()=>{
  const cfg={points,budget:budget(),pattern:+$('pattern').value,soil:+$('soil').value,mask:boxes.reduce((v,b)=>v+(b.checked?+b.value:0),0)}
  for(let id of ['rate','minutes','capacity','depth','extra'])cfg[id]=Number($(id).value)
+ if(inBrowser){
+  Object.assign(cfg,{pipe:$('pipe').checked,diameter:+$('diameter').value,gradient:+$('gradient').value,decay:$('decay').checked,clog:+$('clog').value,outlet:+$('outlet').value,initial:+$('initial').value})
+  if($('series').value.trim()){
+   try{cfg.series=series($('series').value)}catch(e){$('progress').textContent=e.message;return}
+   cfg.source=$('series').value===forecastText?forecastSource:'User series'
+   cfg.minutes=cfg.series.at(-1)[0]/60;cfg.pattern=0
+   cfg.rate=cfg.series.reduce((v,[end,r],i)=>v+(end-(cfg.series[i-1]?.[0]||0))*r,0)/(cfg.minutes*60)
+  }
+ }
  if(cfg.pattern&&cfg.rate>100){$('progress').textContent='Reduce mean intensity to 100 mm/h or less for a variable storm.';return}
- let fields=[...document.querySelectorAll('#custom input,#custom select,#editor button,#budget,#run,#storm,#reset,#options input')]
+ let fields=[...document.querySelectorAll('#custom input,#custom select,#custom button:not(#cancel),#custom textarea,#saveRun,#recall,#budget,#run,#storm,#reset,#options input')]
  try{
   $('tool').value=0;update();fields.forEach(e=>e.disabled=true)
   if(inBrowser){
-   for(const field of document.querySelectorAll('#custom input')){
+   for(const field of document.querySelectorAll('#custom input[type=number]')){
+    if(cfg.series&&['rate','minutes'].includes(field.id))continue
     if(!field.value||!Number.isInteger(+field.value)||+field.value<+field.min||+field.value>+field.max)throw Error('Check '+field.parentNode.textContent.trim()+' limits and enter a whole number.')
    }
    job='runBrowser'
@@ -317,13 +557,25 @@ $('review').onclick=()=>{
  let a=active.summary,b=baseline.summary
  let options=a.name.startsWith('run')?[b,...(a.mask?[a]:[])]:a.name.startsWith('era')?catalog.era:catalog.design
  let range=Object.values(catalog.sensitivity)
- const title=a.name.startsWith('era')?'ERA5 · dry start':'Scenario · '+a.rate+' mm/h'
+ const title=a.name.startsWith('era')?'ERA5 · dry start':'Scenario · '+fmt(a.rate)+' mm/h'
  $('report').innerHTML='<h2>'+title+' / '+a.duration/60+' min rain</h2><p>Selected plan · '+label(a.mask)+' · '+fmt(a.credits)+' credits. '+fmt(b.peak-a.peak)+' m² reduction in peak area relative to baseline.</p><table><thead><tr><th>Measures</th><th>Credits</th><th>Peak m²</th><th>Max cm</th><th>Peak m³</th></tr></thead><tbody>'+options.map(x=>'<tr style="background:'+(x.name===a.name?'#dcf2e9':x.credits>budget()?'#fff3df':'white')+'"><td>'+label(x.mask)+'</td><td>'+fmt(x.credits)+'</td><td>'+fmt(x.peak)+'</td><td>'+fmt(x.maximum*100)+'</td><td>'+fmt(x.volume)+'</td></tr>').join('')+'</tbody></table><p class=compact>Green marks the displayed run. Amber alternatives exceed '+budget()+' credits. Costs are illustrative. Each peak is taken independently across saved output times.</p><h2>Uncertainty · 15-minute test only</h2><p>Changing one assumption at a time gave '+fmt(Math.min(...range))+'–'+fmt(Math.max(...range))+' m² peak flooded area. This is a sensitivity range.</p><p class=compact>'+Object.entries(catalog.sensitivity).map(([k,v])=>k+' '+fmt(v)+' m²').join(' · ')+'</p><p class=warn>1 m vs 0.5 m peak area differs by 0.38% on the 15-minute test, but 169% on the 1-minute pulse. No field calibration. Wet cells are counted at 5 cm. This model cannot establish safe routes or engineering design levels.</p>'
+ if(a.name.startsWith('run')){
+  const note=document.createElement('p')
+  note.textContent=(a.source||'Custom rainfall')+' · '+(a.initial||0)+' mm initial water · '+(a.clog||0)+'% blockage · '+(a.outlet??100)+'% outflow · '+(a.decay?'declining':'constant')+' infiltration'+(a.pipe?' · full pipe capacity '+fmt(a.pipeLimitLs)+' L/s per inlet':'')
+  $('report').prepend(note)
+ }
+ const tableNote=document.createElement('p')
+ tableNote.textContent='Water balance · peak absolute residual '+a.residual.toExponential(2)+' m³. '+($('rupees').textContent||'')
+ $('report').append(tableNote)
  $('results').showModal()
 }
-$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'3.0',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
+$('manifest').onclick=()=>save(active.summary.name+'.json',new Blob([JSON.stringify({crs:'EPSG:32643',origin:[779681,3307272,211],threshold_m:.05,grid_m:1,version:'4.0',scenario:active,baseline:baseline.summary,sensitivity:catalog.sensitivity},null,2)]))
 $('snapshot').onclick=()=>{gl.render(scene,camera);gl.domElement.toBlob(b=>save(active.summary.name+'-'+seek.value+'.png',b))}
 async function init(){
+ if(inBrowser){
+  $('weatherBox').hidden=false;$('minutes').max=360
+  try{domain=await grid()}catch{$('progress').textContent='Grid unavailable'}
+ }
  const [model,g,locations]=await Promise.all([flat?null:new GLTFLoader().loadAsync('campus.glb',e=>{if(e.total)$('loading').textContent='Campus · '+Math.round(100*e.loaded/e.total)+'%'}),read('ground.bin',true),read('sites.json')])
  eligible=new Uint8Array(await read('eligible.bin',true));road=new Uint8Array(await read('road.bin',true));catalog=await read('catalog.json')
  for(let [k,path,cap,title] of [['slope','slope_deg',30,'Slope · blue 0° to red 30°+'],['basins','depression_depth',.4,'Static fill depth · blue 0 to red 40+ cm'],['catchment','contributing_area',1000,'Static D4 · blue 1 to red 1,000+ m² · log']])layers[k]=[new Float32Array(await read(path+'.bin',true)),cap,title]

@@ -1,8 +1,8 @@
 # Custom rainfall on the public site
 
-Select Custom rainfall, choose the storm and measures, and run the comparison. Keep the tab open. A browser worker computes an independent dry-start baseline and, when selected, a plan on the 1 m grid. The timeline samples every 30 seconds through five minutes of recession. The CSV reports the displayed simulation. Cancel stops the worker. Devices without WebGL2 use a schematic plan view with the same underlying grid.
+Select Custom rainfall, choose the storm and measures, and run the comparison. Keep the tab open. A browser worker computes an independent baseline with the same initial conditions and, when selected, a plan on the 1 m grid. The timeline samples every 30 seconds for storms up to one hour, every two minutes through three hours and every five minutes thereafter, with extra samples at rainfall transitions. It includes five minutes of recession. The CSV reports the displayed simulation. Cancel stops the worker. Devices without WebGL2 use a schematic plan view with the same underlying grid.
 
-The steady intensity range is 0–150 mm/h in whole numbers. Two-stage storms use half and one-and-a-half times the mean, limited to a mean of 100 mm/h. Each storm lasts 1–60 minutes. Longer runs can take minutes and use substantial device memory. A modern browser with gzip DecompressionStream is required.
+The steady intensity range is 0–150 mm/h in whole numbers. Two-stage storms use half and one-and-a-half times the mean, limited to a mean of 100 mm/h. Each storm lasts 1–360 minutes. Longer runs can take tens of minutes or longer and use substantial device memory. A modern browser with gzip DecompressionStream is required.
 
 ## Rebuild
 
@@ -18,3 +18,29 @@ python static_build.py
 Serve the resulting dist directory over HTTP. The original local Python job API remains available in the local build. With the original model data, SciPy and Numba installed, run `node check_browser.cjs` to compare a variable one-minute storm with all measures against Python, check zero rain and check budget enforcement.
 
 The calculation uses diffusive wave routing, adaptive time steps and conservation checks. Soil multipliers, roof routing, inlet capacities and storage release are assumptions. Model agreement does not establish field accuracy. Use for research and scenario comparison only.
+
+## Research release 4
+
+The public static build includes the new calculation and GIS controls. The original local Python job service remains a reference for the standard parameters. For full browser functionality use the generated dist directory. The old offline HTML and walkthrough predate these changes.
+
+### Demonstration
+
+1. Enable Flow and Rain. Rewind and play a saved storm. Try the Road depths and 1 m contours layers. Water shading uses reconstructed currents and depth. Arrows indicate direction from sampled Manning gradients across open faces. Their spacing, speed and the projected rain streaks are illustrative. They cannot determine local velocity or travel safety.
+2. Select Custom rainfall and expand Rainfall data & drainage. Start with a one-minute storm at 60 mm/h. Enable inlets and the pipe limit. Run comparison. For custom runs, orange rings in Flow indicate water removed in the last output interval. The CSV includes cumulative volume per unblocked inlet, indexed by its row-major cell number.
+3. The optional discharge ceiling takes the smallest of inlet capacity, full circular pipe Manning flow and a head-dependent orifice flow, then applies blockage and available water. Each hypothetical pipe drains off-site independently. Diameter is in mm, slope in parts per thousand, Manning n is 0.013 and the orifice coefficient is 0.62. No connected network, tailwater or groundwater is inferred. Boundary outflow scales surface escape only. Optional infiltration capacity scales by 0.25 + 0.75 exp(−F/15 mm), where F is cumulative infiltration depth. This sensitivity assumption has no measured calibration. Initial water applies uniformly over active cells.
+4. Upload CSV with increasing end minutes and rates, for example two lines of 1,45 and 2,15. Entries represent piecewise constant intervals. The optional Open-Meteo request uses hourly rain for the next six full UTC hours at a fixed campus location. See https://open-meteo.com/en/docs for source and licence. A forecast is an input scenario. Restoring saved settings does not refresh forecasts.
+5. Compare maps uses independent sampled maximum depths. Ranked clusters use four-neighbour connectivity across all cells ever reaching 5 cm. Road patches require at least half road coverage. Building screening uses active cell centres within 2 m outside estimated footprints. Inspect the selected cell history, trace a terrain profile or highlight the static D4 upstream area. These topographic paths are independent of dynamic flood routing. Grid check explains the short-pulse resolution sensitivity.
+6. Export peak depth in metres as EPSG 32643 GeoTIFF, or representative points and intervention centres as WGS84 GeoJSON. Values in the depth raster are rounded to 0.1 mm. The time-series ledger uses full numerical precision. Print map comparisons and results separately. Projects can be ranked by user-entered unit costs within the computed options. Suggested inlet coordinates screen wet, eligible cells near cluster maxima within the credit limit. Confirm outlets and run a new plan before drawing conclusions.
+
+### Verification
+
+Run the following after the static build from the project directory. The spatial test requires restored web assets. The numerical test requires original model inputs and Python dependencies.
+
+```
+mkdir -p results
+npx esbuild check_spatial.mjs --bundle --platform=node --outfile=check_tmp.cjs
+node check_tmp.cjs
+node check_browser.cjs
+```
+
+The included indices in src/rings.json and src/drainage.json are derived from the original footprints and D4 grid. Rebuild when changing geometry using building_rings.py and routing_index.py with Shapely 2, PyProj, Rasterio and NumPy plus the original geospatial outputs.

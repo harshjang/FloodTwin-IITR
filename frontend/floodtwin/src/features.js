@@ -4,18 +4,23 @@ export function graph(canvas,baseline,current,index){
  ctx.clearRect(0,0,w,h)
  let max=Math.max(1,baseline.summary.peak,current.summary.peak)
  for(let r of [baseline,current]){
-  ctx.beginPath();ctx.moveTo(0,h-5)
-  r.metrics.forEach((m,i)=>ctx.lineTo((i+1)*w/r.metrics.length,h-5-(h-11)*m.wet_area_m2/max))
+  ctx.beginPath();ctx.moveTo(0,h-5-(h-11)*(r.summary.start?.wet_area_m2||0)/max)
+  r.metrics.forEach((m,i)=>ctx.lineTo(m.time_s*w/r.metrics.at(-1).time_s,h-5-(h-11)*m.wet_area_m2/max))
   ctx.lineWidth=r===current?4:8;ctx.strokeStyle=r===current?'#00725f':'#a1b2bd';ctx.stroke()
   if(r===current){ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fillStyle='#00846914';ctx.fill()}
  }
- let x=index*w/current.metrics.length;ctx.fillStyle='#123749';ctx.fillRect(x-2,0,4,h)
+ let x=(current.metrics[index-1]?.time_s||0)*w/current.metrics.at(-1).time_s;ctx.fillStyle='#123749';ctx.fillRect(x-2,0,4,h)
 }
-export function derived(depth,n){
- let peak=new Uint16Array(n),arrival=new Uint16Array(n),duration=new Uint16Array(n)
- for(let i=n;i<depth.length;i++){let j=i%n;
-  peak[j]=Math.max(peak[j],depth[i])
-  if(depth[i]>=500){if(!arrival[j])arrival[j]=Math.floor(i/n);duration[j]++}
+export function derived(depth,n,metrics){
+ const peak=depth.slice(0,n),arrival=new Uint16Array(n),duration=new Uint16Array(n)
+ for(let j=0;j<n;j++)if(peak[j]>=500)arrival[j]=1
+ for(let k=1;k<=metrics.length;k++){
+  const end=metrics[k-1].time_s,span=end-(metrics[k-2]?.time_s||0)
+  for(let j=0;j<n;j++){
+   const v=depth[k*n+j]
+   if(v>peak[j])peak[j]=v
+   if(v>=500){if(!arrival[j])arrival[j]=end;duration[j]+=span}
+  }
  }
  return {peak,arrival,duration}
 }

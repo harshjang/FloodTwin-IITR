@@ -63,3 +63,11 @@ window.fetch=async input=>{
 ''')
 print('Verified',len(keys),'assets')
 
+
+# Preserve the notices for bundled JavaScript dependencies.
+with (dest/'NOTICE.txt').open('w') as out:
+ for module in sorted(Path('node_modules').glob('*')):
+  if module.name.startswith(('.', '@','esbuild')):continue
+  for file in module.iterdir():
+   if file.name.lower().startswith('license') and file.is_file():
+    print(module.name,file.read_text(),sep='\n',file=out)

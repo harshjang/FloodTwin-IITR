@@ -1,0 +1,20 @@
+import {series,geo,raster,clusters,buildings,currents} from './src/science.js'
+import fs from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import assert from 'node:assert/strict'
+const bytes=gunzipSync(fs.readFileSync('dist/domain.dat'))
+const d=Array.from({length:13},(_,i)=>new Float64Array(bytes.buffer,bytes.byteOffset+i*888000,111000))
+const water=new Uint16Array(fs.readFileSync('web/base0.bin').buffer),peak=new Uint16Array(111000)
+for(let i=0;i<water.length;i++)peak[i%111000]=Math.max(water[i],peak[i%111000])
+assert.deepEqual(series('minutes,mm/h\n2,10\n4,30'),[[120,10],[240,30]])
+assert.throws(()=>series('1,20\n1,30'))
+assert.throws(()=>series('1,151'))
+const flow=currents(water.slice(3330000,3441000),d,{mask:0})
+assert(flow.every(Number.isFinite)&&flow.some(v=>v!==0))
+assert(!currents(new Uint16Array(111000),d,{mask:0}).some(Boolean))
+const wet=clusters(peak,d[1],d[8])
+assert(wet.length>0&&buildings(peak).length>0)
+const [lon,lat]=JSON.parse(geo(wet,{name:'base0',rate:60})).features[0].geometry.coordinates
+assert(lon>77.88&&lon<77.92&&lat>29.85&&lat<29.88)
+fs.writeFileSync('results/browser-peak.tif',new Uint8Array(raster(peak,d[1])))
+console.log({lon,lat,clusters:wet.length,buildings:buildings(peak).length})
