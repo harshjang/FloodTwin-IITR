@@ -10,6 +10,8 @@ export function lab({read,save,launch,section,available}){
  const tabs=['pair','unc','bench']
  function render(){
   const pairs=[rows[9],rows[8],ref[2],ref[3]]
+  const blocked=last(pairs[1]),simple=last(pairs[3])
+  $('labReading').textContent='In the wave model, '+show(blocked.backflow_m3,2)+' m³ flowed back into the pipes. '+(blocked.surcharge_m3?show(blocked.surcharge_m3,2)+' m³ spilled onto the ground.':'No water spilled onto the ground.')+' The reference model estimated '+show(simple.surcharge_m3,2)+' m³ of overflow under the same storm.'
   const entry=r=>show(r.summary.peak,1)+' m² / '+show(r.metrics.at(-1).surcharge_m3)+' m³'
   $('factorRows').innerHTML=cell(['Diffusive',entry(ref[3].run),entry(stress[1])])+cell(['Local inertia',entry(stress[2]),entry(rows[8].run)])
   const key=$('labMetric').value

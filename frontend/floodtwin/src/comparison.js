@@ -56,8 +56,10 @@ export function setupComparison({read,save,launch,canOpen}){
   })
   const lo=choice&2,hi=lo+1
   const diff=series[hi][t]-series[lo][t]
-  $('studyEffect').textContent='At '+rows[lo].run.summary.tableCm+' cm initial depth, blocked minus open at '+$('studyClock').textContent+' = '+(diff>0?'+':'')+num(diff,3)+' '+(key==='spill_mean_ls'?'L/s':key==='excess_head_m'?'m':key.endsWith('m2')?'m²':'m³')+'.'
-  $('studyOpen').textContent='Map '+names[choice]+' →'
+  const unit=key==='spill_mean_ls'?'L/s':key==='excess_head_m'?'m':key.endsWith('m2')?'m²':'m³'
+  const what=({spill_mean_ls:'average overflow rate',excess_head_m:'water level above the rim',surcharge_m3:'total spill',wet_area_m2:'flooded area',seepage_m3:'water returned by seepage',pipe_storage_m3:'water stored in pipes',road_m2:'flooded road area',outfall_m3:'outlet discharge'})[key]
+  $('studyEffect').textContent='With groundwater starting '+rows[lo].run.summary.tableCm+' cm below ground, '+(Math.abs(diff)<.0005?'the two outlets give the same '+what+' to the displayed precision.':'blocking the outlet '+(diff>0?'increases':'reduces')+' the '+what+' by '+num(Math.abs(diff),3)+' '+unit+' at '+$('studyClock').textContent+'.')
+   $('studyOpen').textContent='Map '+names[choice]+' →'
  }
  function show(){
   $('studyRows').innerHTML=rows.map(({run,base},i)=>'<tr><td><button id="caseBtn'+i+'"><span style="background:'+colours[i]+'"></span>'+names[i]+'</button></td><td id="caseValue'+i+'"></td><td>'+num(run.summary.peak,1)+'</td><td>'+num(exposure(run),1)+'</td><td>'+num(run.metrics.at(-1).surcharge_m3,3)+'</td><td>'+num(base.summary.peak,1)+'</td></tr>').join('')

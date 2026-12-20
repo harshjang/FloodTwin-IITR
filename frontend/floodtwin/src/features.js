@@ -1,15 +1,34 @@
 const $=id=>document.getElementById(id)
 export function graph(canvas,baseline,current,index){
- let ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height
- ctx.clearRect(0,0,w,h)
- let max=Math.max(1,baseline.summary.peak,current.summary.peak)
- for(let r of [baseline,current]){
-  ctx.beginPath();ctx.moveTo(0,h-5-(h-11)*(r.summary.start?.wet_area_m2||0)/max)
-  r.metrics.forEach((m,i)=>ctx.lineTo(m.time_s*w/r.metrics.at(-1).time_s,h-5-(h-11)*m.wet_area_m2/max))
-  ctx.lineWidth=r===current?4:8;ctx.strokeStyle=r===current?'#00725f':'#a1b2bd';ctx.stroke()
-  if(r===current){ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fillStyle='#00846914';ctx.fill()}
+ const dpr=Math.min(devicePixelRatio,2),w=canvas.clientWidth,h=canvas.clientHeight
+ if(!w||!h)return
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
  }
- let x=(current.metrics[index-1]?.time_s||0)*w/current.metrics.at(-1).time_s;ctx.fillStyle='#123749';ctx.fillRect(x-2,0,4,h)
+ const ctx=canvas.getContext('2d'),n=current.metrics.at(-1).time_s
+ ctx.setTransform(dpr,0,0,dpr,0,0)
+ ctx.clearRect(0,0,w,h)
+ const max=Math.max(1,baseline.summary.peak,current.summary.peak)
+ const x=t=>t*w/n,y=a=>h-2-(h-8)*a/max
+ ctx.lineJoin='round'
+ ctx.fillStyle='#e0e7f0';ctx.fillRect(0,h-1,w,1)
+ for(const r of current.summary.mask?[baseline,current]:[current]){
+  ctx.beginPath();ctx.moveTo(0,y(r.summary.start?.wet_area_m2||0))
+  for(const m of r.metrics)ctx.lineTo(x(m.time_s),y(m.wet_area_m2))
+  ctx.setLineDash(r===current?[]:[5,4])
+  ctx.strokeStyle=r===current?'#1956d4':'#687d97';ctx.lineWidth=r===current?2:1.7;ctx.stroke()
+  if(r===current){
+   ctx.lineTo(w,h);ctx.lineTo(0,h)
+   const gradient=ctx.createLinearGradient(0,0,0,h)
+   gradient.addColorStop(0,'#2670ff4a');gradient.addColorStop(1,'#2670ff0a')
+   ctx.fillStyle=gradient;ctx.fill()
+  }
+ }
+ const m=current.metrics[index-1]||current.summary.start||{}
+ const cx=Math.min(w-1,Math.max(1,x(m.time_s||0)))
+ ctx.fillStyle='#163d82';ctx.fillRect(cx-1,0,2,h)
+ ctx.beginPath();ctx.arc(cx,Math.min(h-4,y(m.wet_area_m2||0)),4,0,2*Math.PI)
+ ctx.fillStyle='#1a54cb';ctx.fill();ctx.strokeStyle='#fff';ctx.stroke()
 }
 export function derived(depth,n,metrics){
  const peak=depth.slice(0,n),arrival=new Uint16Array(n),duration=new Uint16Array(n)
@@ -40,7 +59,7 @@ export function locate(points,eligible,road,depth,capacity){
  return {used,cost}
 }
 export function paint(buf,mode,frame,ground,fields,steps,tool,eligible,zones){
- const colors=[[117,228,238,150],[29,164,239,194],[24,76,198,224],[120,41,181,238]]
+ const colors=[[117,228,238,150],[29,164,239,194],[0,146,255,237],[67,46,199,245]]
  buf.fill(0)
  for(let i=0;i<frame.length;i++){
   if(ground[i]<-9000)continue
@@ -54,7 +73,7 @@ export function paint(buf,mode,frame,ground,fields,steps,tool,eligible,zones){
   }
  }
 }
-export const label=mask=>['Baseline','Inlets','Pavement','Inlets + pavement','Detention','Inlets + detention','Pavement + detention','All measures'][mask]
+export const label=mask=>['No measures','Storm drains','Paving','Drains + paving','Storage','Drains + storage','Paving + storage','All measures'][mask]
 export function save(name,blob){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
