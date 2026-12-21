@@ -287,7 +287,7 @@ nav{left:10px;top:11px;gap:7px;max-width:calc(100% - 64px)}#toggle{min-height:35
 #layers label{font-size:13px}#amount{float:right;color:#1952bc;font-weight:650}
 #layers #opacity{display:block;width:100%;margin:6px 0 0;cursor:pointer;accent-color:#1952bc}
 #layers label[hidden]{display:none}
-</style></head>
+</style><style>.rights{font:500 12px/1.5 system-ui;color:#415674;padding:12px 0;border-top:1px solid #d6dfec;margin-top:12px;white-space:normal}</style><meta name="copyright" content="© 2026 Harsh. All rights reserved."></head>
 <body>
 <header><div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#1d59df" d="M1 16Q9 5 17 9T35 5V12Q27 20 17 15T1 16ZM1 22Q9 14 17 18T35 15V22Q27 29 17 24T1 22Z"/><path fill="#10a8dd" d="M1 26Q9 22 17 27T35 25Q25 37 15 31T1 26Z"/></svg>FloodTwin</div>
 <div class="campus"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0"/></svg> IIT Roorkee <span> / </span> Campus flooding</div><div class="grow"></div>
@@ -376,7 +376,7 @@ nav{left:10px;top:11px;gap:7px;max-width:calc(100% - 64px)}#toggle{min-height:35
 <div class="experiments"><h2>Drainage scenarios</h2>
 <button hidden id="waveReplay"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l7 4-7 4zM22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>Watch overflow <small>¼ speed</small></button>
 <button hidden id="compareDrain"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/></svg>Compare open &amp; blocked outlets</button>
-</div><div class="limits"><span class="tag">Local · Research build</span><p id="modelStamp"></p>
+</div><div class="limits"><div class="rights">© 2026 Harsh. All rights reserved.<br>FloodTwin IITR — Flood Simulation and Decision Support System.</div><span class="tag">Local · Research build</span><p id="modelStamp"></p>
 <details><summary>Model assumptions</summary>500 × 222 m campus section · 1 m grid. The simulated pipes, water table and soil properties are assumptions. Rainfall is uniform across the study area. Field measurements are needed to check predicted depths. This model cannot establish route safety or design levels.
 <p><a href="guide.html#sources" target="_blank" rel="noopener">Data sources and methods ↗</a></p></details><button hidden id="tour">Guide</button></div>
 </div></aside>
@@ -450,5 +450,5 @@ nav{left:10px;top:11px;gap:7px;max-width:calc(100% - 64px)}#toggle{min-height:35
 <canvas height="444" id="auditMap" width="1000"></canvas>
 <div class="row key"><span style="color:#137670">■ Both grids</span><span style="color:#bd4e13">■ 1 m only</span><span style="color:#694ab5">■ 0.5 m only</span><span>Grey · inactive at 1 m</span></div>
 <p>A 1 m square is coloured if any part reaches 5 cm. Overlap uses the smaller divided by the larger wet area, summed separately across squares. The markers are proposed survey points.</p>
-<div class="row"><select aria-label="Field check" id="candidate"></select><div class="grow" id="location"></div><button id="fieldExport">All points ↓</button></div><p id="cellDetail"></p></dialog><dialog id="results"><div class="row"><strong class="grow">Storm results</strong><button id="print">Print</button><button id="snapshot">Save view</button><button id="manifest">JSON ↓</button><button id="close">Close</button></div><div id="report"></div></dialog>
+<div class="row"><select aria-label="Field check" id="candidate"></select><div class="grow" id="location"></div><button id="fieldExport">All points ↓</button></div><p id="cellDetail"></p></dialog><dialog id="results"><div class="row"><strong class="grow">Storm results</strong><button id="print">Print</button><button id="snapshot">Save view</button><button id="manifest">JSON ↓</button><button id="close">Close</button></div><div id="report"></div><div class="rights">© 2026 Harsh. All rights reserved.<br>FloodTwin IITR — Flood Simulation and Decision Support System.</div></dialog>
 <script src="app.js"></script></body></html>
