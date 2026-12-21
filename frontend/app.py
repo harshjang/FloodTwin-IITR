@@ -20,6 +20,7 @@ from geospatial.terrain import PROVISIONAL_CRS, compute_slope_percent, generate_
 from hydrology.d8_flow import AVAILABLE_UPGRADES, simulate_waterlogging
 from hydrology.dem_conditioning import fill_depressions_priority_flood
 from hydrology.impact import assess_osm_impact
+from hydrology.optimizer import optimize_drainage_upgrades
 
 RISK_COLORS = {
     "Safe": "#d8cbb8",
@@ -414,6 +415,33 @@ with tab_compare:
         ],
     })
     st.dataframe(summary_df, width="stretch", hide_index=True)
+
+    st.divider()
+    st.subheader("Budget Optimizer")
+    total_possible = int(sum(u.cost_lakhs_inr for u in AVAILABLE_UPGRADES.values()))
+    max_budget = st.slider(
+        "Max Budget (₹ Lakhs)",
+        min_value=0,
+        max_value=max(total_possible, 10),
+        value=min(25, max(total_possible, 10)),
+        step=1,
+    )
+    opt = optimize_drainage_upgrades(
+        dem,
+        rainfall_mm_hr=float(rainfall_mm_hr),
+        max_budget_lakhs=float(max_budget),
+        flood_threshold_m=float(flood_threshold_m),
+        cell_size_m=cell_size_m,
+    )
+    o1, o2, o3, o4 = st.columns(4)
+    o1.metric("Optimal Cost", f"₹{opt['cost_lakhs_inr']:.0f} L")
+    o2.metric("Optimal Flooded Area", f"{opt['flooded_pct']:.1f}%")
+    o3.metric("Optimal Max Depth", f"{opt['max_depth_m']:.2f} m")
+    o4.metric("Selected Upgrades", str(len(opt["selected_keys"])))
+    if opt["selected_names"]:
+        st.success("**Best combination within budget:** " + " + ".join(opt["selected_names"]))
+    else:
+        st.info("Budget too low for any drainage upgrade (baseline only).")
 
 with tab_hydro:
     h_left, h_right = st.columns(2)
