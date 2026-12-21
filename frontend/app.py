@@ -307,7 +307,7 @@ with tab_3d:
 
         fig_3d.add_trace(go.Scatter3d(
             x=safe_x, y=safe_y, z=safe_z, mode="lines",
-            line=dict(color="#3a3f47", width=3), name="Passable Roads", hoverinfo="skip",
+            line=dict(color="#3a3f47", width=3), name="Below Threshold", hoverinfo="skip",
         ))
         fig_3d.add_trace(go.Scatter3d(
             x=sub_x, y=sub_y, z=sub_z, mode="lines",
@@ -417,6 +417,7 @@ with tab_compare:
     st.dataframe(summary_df, width="stretch", hide_index=True)
 
     st.divider()
+    st.caption("Note: simulate_waterlogging uses heuristic depth and fixed intervention reductions without a mass-balance model. Outputs are for exploratory visualization only, not safety or operational use.")
     st.subheader("Budget Optimizer")
     total_possible = int(sum(u.cost_lakhs_inr for u in AVAILABLE_UPGRADES.values()))
     max_budget = st.slider(

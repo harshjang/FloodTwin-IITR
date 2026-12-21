@@ -97,7 +97,7 @@ def assess_osm_impact(
             {
                 "Road Name": road["name"] if road["name"] else f"Unnamed ({road['highway']})",
                 "Type": road["highway"],
-                "Status": "Submerged" if submerged else "Passable",
+                "Status": "Submerged" if submerged else "Below Threshold",
                 "Max Depth (m)": round(max_d, 3),
             }
         )
