@@ -121,3 +121,4 @@ This proposal focuses on monsoon waterlogging around the Multi Activity Centre (
 - **Decision Support Only:** Simulated flood extents and depths are exploratory approximations based on relative elevation offsets, not survey-calibrated measurements or official flood warnings.
 - **Simplified Drainage & Hydrology:** Existing underground stormwater pipes and culverts are not mapped in OpenStreetMap and are approximated as point drainage sinks. Factors like soil saturation, evaporation, and fast-moving flow momentum are out of scope.
 - **Isolated Zone:** The model is bounded to the MAC block and does not account for external surface runoff flowing in from neighboring campus areas.
+4. **3D Scenario Interface:** Smooth threshold-ramped water rendering, flooded road ribbons, synchronized Baseline vs. With-Drains toggle, and Audit & Limits drawers (`frontend/`, `docs/`).
