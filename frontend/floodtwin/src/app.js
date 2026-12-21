@@ -120,7 +120,8 @@ function render(now=0){
  }
  if(camera&&(dirty||timer)){
   camera.updateMatrixWorld()
-  effects.render(camera,now,!!timer,$('flow').classList.contains('on'),$('rainFX').classList.contains('on'))
+  effects.render(camera,now,!!timer,$('flow').classList.contains('on'),$('rainFX').classList.contains('on'),+$('opacity').value/100)
+  if(timer&&camera.isPerspectiveCamera&&$('flow').classList.contains('on'))dirty=true
   if(probe>=0&&depth&&ground[probe]>-9000){
    const pt=new T.Vector3(probe%500+.5,ground[probe]-211+depth[+seek.value*111000+probe]/10000,Math.floor(probe/500)+.5).project(camera)
    $('pin').hidden=Math.abs(pt.z)>1
@@ -131,7 +132,9 @@ function render(now=0){
  const width=camera.isOrthographicCamera?(camera.right-camera.left)/camera.zoom:2*camera.position.distanceTo(ctrl.target)*Math.tan(camera.fov*Math.PI/360)*camera.aspect
  const metres=[1,2,5,10,20,50,100,200,500].filter(n=>n*host.clientWidth/width<=110).pop()||1
  $('scale').style.width=(metres*host.clientWidth/width)+'px';$('scale').textContent=metres+' m'
- gl.render(scene,camera);$('arrow').style.transform='rotate('+(-ctrl.getAzimuthalAngle())+'rad)';dirty=false}requestAnimationFrame(render)}
+ gl.render(scene,camera)
+ if(flat&&cpu&&camera.isPerspectiveCamera&&$('layer').value!=='pipes')cpu.clip(effects.canvas)
+ $('arrow').style.transform='rotate('+(-ctrl.getAzimuthalAngle())+'rad)';dirty=false}requestAnimationFrame(render)}
 function resize(){
  let w=host.clientWidth,h=host.clientHeight;if(!w||!h)return
  gl.setSize(w,h);const aspect=w/h,half=Math.max(126,278/aspect)
@@ -156,7 +159,7 @@ function view(plan){
  $('plan').classList.toggle('on',plan);$('orbit').classList.toggle('on',!plan)
 }
 let interior,domain,groups={},profileStart=-1,forecastSource='',direction,comparison,forecastText=''
-const effects=motion(host)
+const effects=motion(host,flat?null:scene)
 let tips=0,basinCells=null
 const guide=[
  '1 / 7   Start with the 15-minute test storm. Blue and purple mark water at least 5 cm deep. Select Watch overflow for a separate blocked-outlet demonstration.',
@@ -618,7 +621,9 @@ function update(){
  const frame=depth.subarray(k*111000,(k+1)*111000)
 
  const mode=$('layer').value,tool=toolNow()
- $('opacity').disabled=mode==='surface'||mode==='terrain'
+ $('opacity').parentElement.hidden=mode==='terrain'&&!tool
+ $('amount').textContent=$('opacity').value+'%'
+ waves.opacity?.(+$('opacity').value/100)
  const next=k<active.metrics.length?depth.subarray((k+1)*111000,(k+2)*111000):frame
  waves.surface.visible=mode==='surface'&&!tool
  lastFrame=performance.now()
@@ -716,7 +721,7 @@ function update(){
   }
   key.append(sitesKey)
  }
- const opacity=mode==='surface'?1:+$('opacity').value/100
+ const opacity=flat&&waves.surface.visible?1:+$('opacity').value/100
  for(let j=3;j<buf.length;j+=4)buf[j]=Math.round(buf[j]*opacity)
  graph($('chart'),baseline,active,k)
  tex.needsUpdate=true;draw()
@@ -1092,6 +1097,8 @@ async function init(){
    if(!this.surface.visible||!waterFrame)return
    const {current,next,rain,flow}=waterFrame
    tintWater(buf,current,next,f,flow,camera.isPerspectiveCamera&&$('buildings').classList.contains('on')?lightMap:null,now*.001,rain,damp)
+   const a=+$('opacity').value/100
+   for(let j=3;j<buf.length;j+=4)buf[j]=Math.round(buf[j]*a)
   },frame(current,next,rain,flow){waterFrame={current,next,rain,flow}}}
   await load(true)
   return
@@ -1103,7 +1110,7 @@ async function init(){
  terrain.receiveShadow=true
  root.traverse(o=>{if(o.isMesh&&/^(bldg_|Link_|Building_returns)/.test(o.name))o.castShadow=o.receiveShadow=true})
  gl.shadowMap.needsUpdate=true
- for(const key of ['trees','buildings'])$(key).onclick=()=>{const on=$(key).classList.toggle('on');root.traverse(o=>{if(key==='trees'?o.name==='Vegetation':/^(bldg_|Link_|Building_returns)/.test(o.name))o.visible=on})
+ for(const key of ['trees','buildings'])$(key).onclick=()=>{toggle(key);const on=$(key).classList.contains('on');root.traverse(o=>{if(key==='trees'?o.name==='Vegetation':/^(bldg_|Link_|Building_returns)/.test(o.name))o.visible=on})
  if(key==='buildings'){waves.structures(on);gl.shadowMap.needsUpdate=true}
  draw()}
  draw();await load(true)

@@ -6,7 +6,7 @@ export function makeSurface(terrain,light){
  const data=new Float32Array(500*222*4)
  const field=new T.DataTexture(data,500,222,T.RGBAFormat,T.FloatType)
  field.needsUpdate=true
- const uniforms={spill:{value:new T.Vector3()},roofMap:{value:roofMap},shadows:{value:shadows},structures:{value:1},field:{value:field},clock:{value:0},rain:{value:0},alpha:{value:0}}
+ const uniforms={strength:{value:.9},spill:{value:new T.Vector3()},roofMap:{value:roofMap},shadows:{value:shadows},structures:{value:1},field:{value:field},clock:{value:0},rain:{value:0},alpha:{value:0}}
  const common=`
  uniform sampler2D field;
  uniform float alpha;
@@ -26,7 +26,7 @@ export function makeSurface(terrain,light){
    gl_Position=projectionMatrix*modelViewMatrix*vec4(wp,1.);
  }`,
  fragmentShader:common+`
- uniform float clock,rain,structures;
+ uniform float clock,rain,structures,strength;
  uniform vec3 spill;
  uniform sampler2D roofMap,shadows;
  float hash(vec2 p){return fract(sin(dot(p,vec2(63.7,129.5)))*43758.5453);}
@@ -95,13 +95,13 @@ export function makeSurface(terrain,light){
    vec3 col=mix(water*(1.-shade*.42),sky,fresnel)+vec3(.65,.75,.74)*sun+max(0.,ripple)*.24*detail;
    col=mix(col,vec3(.76,.91,.90),aeration*detail);
    float opacity=.09+.78*(1.-exp(-h*34.))+.1*fresnel;
-   gl_FragColor=vec4(col,opacity);
+   gl_FragColor=vec4(col,opacity*strength);
    #include <colorspace_fragment>
  }`})
  const surface=new T.Mesh(terrain.geometry,material)
  surface.name='Water surface';surface.renderOrder=2;surface.raycast=()=>{}
  terrain.add(surface)
- return {surface,structures(on){uniforms.structures.value=on?1:0},frame(now,next,rain,flow,event){
+ return {surface,opacity(x){uniforms.strength.value=x},structures(on){uniforms.structures.value=on?1:0},frame(now,next,rain,flow,event){
    uniforms.spill.value.set(event?.x||0,event?.z||0,event?.rate||0)
    for(let i=0;i<now.length;i++){data[4*i]=now[i]*.0001;data[4*i+1]=next[i]*.0001;data[4*i+2]=flow?.[2*i]||0;data[4*i+3]=flow?.[2*i+1]||0}
    field.needsUpdate=true;uniforms.alpha.value=0;uniforms.rain.value=rain

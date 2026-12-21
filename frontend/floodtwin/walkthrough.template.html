@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FloodTwin • Narrated walkthrough</title>
+<style>*{box-sizing:border-box}body{background:#0a203e;color:white;font:16px/1.45 system-ui;margin:0;height:100dvh;display:flex;flex-direction:column}header,footer{padding:12px 3vw;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}a{color:#9ad9ff}main{position:relative;flex:1;overflow:hidden;background:#dce6f2}iframe{transform-origin:top left;position:absolute;border:0;pointer-events:none}button,select{font:inherit;color:#09274d;background:white;border:0;border-radius:7px;padding:8px 12px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.5}#go{background:#7de2cf;font-weight:700}#words{margin:0 auto;padding:0 3vw 16px;min-height:4.5em;max-width:1150px}#pos{color:#95dcff}#bar{height:4px;background:#5dcbdc}footer{justify-content:center} @media(max-width:700px){body{font-size:13px}footer{gap:5px}select{width:100%}}</style>
+<header><strong>FloodTwin　/　IIT Roorkee</strong><a href="./" target="_blank">Try it yourself ↗</a></header>
+<main><iframe id="app" src="./" tabindex="-1" title="FloodTwin demo"></iframe></main><div id="bar"></div>
+<footer><button id="go" disabled>Loading…</button><button id="prev">Previous</button><button id="next">Next</button><select id="pick" aria-label="Jump to scene"></select><span id="pos"></span><select id="rate" aria-label="Voice speed"><option>1</option><option>0.85</option><option>1.25</option><option>1.5</option></select></footer>
+<div id="words">Start the narrated demo once the campus loads. On a phone, turn the screen sideways. This presentation controls its own copy of the app.</div>
+<script>
+const rows=DATAHERE, $=i=>document.getElementById(i),frame=$('app'),audio=new Audio()
+function resize(){
+ const w=frame.parentElement.clientWidth,h=frame.parentElement.clientHeight,r=Math.min(1,w/1160,h/700)
+ frame.style.cssText='width:'+w/r+'px;height:'+h/r+'px;transform:scale('+r+')'
+}
+resize();onresize=resize
+rows.forEach(([title],i)=>$('pick').add(new Option((i+1)+' · '+title,i)))
+let i=-1,active=false,busy=false,mark,step=-1,doc
+const el=id=>doc.getElementById(id),delay=n=>new Promise(r=>setTimeout(r,n))
+async function until(fn){for(let j=0;j<500;j++){if(fn())return;await delay(100)}throw Error('The campus is still loading. Reload to retry.')}
+async function run(n){
+ for(const action of rows[n][2].split(' ').filter(Boolean)){
+  const [id,value]=action.replace(/^(\+|open:|check:)/,'').split('='),e=el(id)
+  if(action==='stop'){if(el('play').ariaLabel==='Pause'||el('play').getAttribute('aria-label')==='Pause')el('play').click();continue}
+  if(action.startsWith('open:'))e.closest('details').open=true
+  else if(action.startsWith('check:')){if(!e.checked)e.click()}
+  else if(action.startsWith('+'))e.click()
+  else{e.value=value;e.dispatchEvent(new Event(e.type==='range'?'input':'change',{bubbles:true}))}
+  await delay(85)
+  if(id==='openLab')await until(()=>!el('labContent').hidden)
+  if(id==='compareDrain')await until(()=>el('caseBtn0'))
+  if(id==='studyOpen')await until(()=>!el('study').open)
+  if(id==='grid')await until(()=>el('audit').open)
+  await until(()=>el('loading').classList.contains('hidden'))
+ }
+ step=n
+}
+async function show(n){
+ if(busy)return
+ if(n>=rows.length){active=false;$('go').textContent='Replay';i=-1;return}
+ busy=true;audio.pause()
+ try{
+ $('go').textContent='Preparing…';$('words').textContent='Preparing '+rows[n][0]+'…'
+ if(n<=step){frame.src='./?lesson='+Date.now();await delay(200);await until(()=>frame.contentDocument&&frame.contentDocument!==doc);await ready();step=-1}
+ for(let j=step+1;j<=n;j++)await run(j)
+ i=n
+ const [title,id,cmd,words,duration]=rows[i]
+ if(mark)mark.style.outline=''
+ mark=el(id)
+ if(mark){
+  mark.closest('details')?.setAttribute('open','')
+  mark.scrollIntoView({block:'center',inline:'nearest'})
+  mark.style.outline='3px solid #fa7a16';mark.style.outlineOffset='3px'
+ }
+ $('pick').value=i;$('words').textContent=words;$('pos').textContent=(i+1)+' / '+rows.length
+ audio.src="voice"+i+".mp3";audio.playbackRate=+$('rate').value
+ if(active)await audio.play()
+ $('go').textContent=active?'Pause':'Play'
+ }catch(e){active=false;$('go').textContent='Play';$('words').textContent='Playback interrupted. Press Play or reload this page. '+e.message}
+ finally{busy=false}
+}
+audio.onended=()=>{if(active)show(i+1)}
+audio.ontimeupdate=()=>$('bar').style.width=100*(i+(audio.currentTime/audio.duration||0))/rows.length+'%'
+$('go').onclick=async()=>{if(busy)return;active=!active;if(i<0)return show(0);if(active)await audio.play();else audio.pause();$('go').textContent=active?'Pause':'Play'}
+$('rate').onchange=()=>audio.playbackRate=+$('rate').value
+$('next').onclick=()=>show(Math.max(0,i+1));$('prev').onclick=()=>show(Math.max(0,i-1));$('pick').onchange=()=>show(+$('pick').value)
+async function ready(){await until(()=>frame.contentDocument?.getElementById('impactNumber')?.textContent.includes('11.4'));doc=frame.contentDocument}
+ready().then(()=>{$('go').disabled=false;$('go').textContent='Start walkthrough'}).catch(()=>{$('words').textContent='The campus could not load. Refresh this page or use Try it yourself.'})
+</script></html>

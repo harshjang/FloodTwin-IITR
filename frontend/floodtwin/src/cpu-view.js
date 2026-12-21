@@ -108,7 +108,13 @@ export function cpuView(root,lightMap){
    }
   }
  }
+ const mask=document.createElement('canvas')
  return {
+  clip(canvas){
+   if(!mask.width)return
+   const g=canvas.getContext('2d')
+   g.save();g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0,canvas.width,canvas.height);g.restore()
+  },
   pick(x,y){return cell?.[Math.floor(y)*w+Math.floor(x)]??-1},
   render(ctx,camera,map,interior,overlay,buildings,markers,trees=false){
    scratch.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -118,6 +124,10 @@ export function cpuView(root,lightMap){
     depth=new Float64Array(w*h);cell=new Int32Array(w*h).fill(-1)
     image=ctx.createImageData(w,h);base=new Uint8ClampedArray(w*h*4)
     for(const batch of batches)if(batch.kind===3?canopy:!batch.kind||structures)project(batch,map,interior)
+    mask.width=w;mask.height=h
+    const mc=mask.getContext('2d'),pixels=mc.createImageData(w,h)
+    for(let i=0;i<cell.length;i++)if(cell[i]===-2)pixels.data[4*i+3]=255
+    mc.putImageData(pixels,0,0)
    }
    const out=image.data
    out.set(base)
@@ -130,7 +140,7 @@ export function cpuView(root,lightMap){
    ctx.resetTransform();ctx.putImageData(image,0,0)
    for(const obj of markers.children){
     const p=obj.position.clone().project(camera)
-    if(Math.abs(p.z)>1)continue
+    if(Math.abs(p.z)>1||cell[Math.floor((1-p.y)*h/2)*w+Math.floor((1+p.x)*w/2)]===-2)continue
     ctx.beginPath();ctx.arc((1+p.x)*w/2,(1-p.y)*h/2,5,0,Math.PI*2)
     ctx.fillStyle='#'+obj.material.color.getHexString();ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.5;ctx.stroke()
    }
