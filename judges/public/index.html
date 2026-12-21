@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FloodTwin IITR | Campus flood study</title><link rel="stylesheet" href="design.css">
+<header><b>FloodTwin <span>/ IITR</span></b><div>Campus flood study</div><a href="#study">Compare plans ↓</a></header>
+<main><section><div id="visual"><figure id="campus"><img id="view0" alt="Oblique rendering of the campus model"><figcaption>IIT Roorkee pilot area · 500 × 222 m</figcaption></figure>
+<div id="pair" hidden><figure><img id="view1" alt="Simulated flooding without measures"><figcaption>Without measures · 9,379 m² across the site</figcaption></figure><figure><img id="view2" alt="Simulated flooding with the combined plan"><figcaption>All three measures · 8,765 m² across the site</figcaption></figure></div>
+<div id="sceneButtons"><button id="overview">3D overview</button><button id="compare">Minute 18 comparison</button></div></div>
+<article><small id="step"></small><h1 id="title"></h1><p id="words"></p>
+<div class="row"><button id="prev" aria-label="Previous scene">←</button><button id="play">Play tour</button><button id="next" aria-label="Next scene">→</button></div>
+<label>Voice <select id="voice"><option>Device English</option></select></label>
+<label>Speed <select id="speed"><option value=".95">Normal</option><option value=".8">Slower</option><option value="1.15">Faster</option></select></label>
+<div id="status" role="status"></div></article></section>
+<div id="study"><small>TEST STORM / 60 MM PER HOUR FOR 15 MINUTES</small><h2>How much ground flooded?</h2><p>Try any combination of measures. The chart uses eight saved simulations. Each counts ground with at least 5 cm of water.</p>
+<div id="checks"><label><input type="checkbox" value="1"> Storm drains</label><label><input type="checkbox" value="2"> Permeable paving</label><label><input type="checkbox" value="4"> Temporary storage</label></div>
+<h3 id="result" aria-live="polite"></h3><div class="key">Blue · selected plan　 Grey · without measures</div>
+<svg viewBox="0 0 760 190" role="img" aria-label="Flooded area in square metres over twenty minutes"><rect x="564" y="12" width="168" height="148" fill="#e5eff5"/><g fill="#475d74" font-size="13"><text x="0" y="22">10,000</text><text x="23" y="160">0</text><text x="55" y="181">0 min</text><text x="390" y="181">10</text><text x="555" y="181">15</text><text x="710" y="181">20</text><text x="584" y="135">After rain</text></g><g fill="none" stroke-width="3"><path id="baseline" stroke="#758497" stroke-dasharray="5 4"/><path id="selected" stroke="#1856cf"/><path id="cursor" stroke="#eb8139" stroke-width="2"/></g></svg>
+<input id="time" type="range" min="0" max="40" value="36" aria-label="Elapsed half minutes"><div id="reading"></div></div>
+<footer><b>Research prototype</b> · Simulations use assumed soil and drainage conditions. Field observations are needed to assess local accuracy. Credits represent relative costs. The 3D views show fixed scenarios at minute 18. Only the chart changes when you adjust the controls.<hr>© 2026 Harsh. All rights reserved.<br>FloodTwin IITR — Flood Simulation and Decision Support System.</footer></main>
+<script src="view0.js"></script><script src="view1.js"></script><script src="view2.js"></script><script src="series.js"></script><script src="tour.js"></script></html>

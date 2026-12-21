@@ -91,3 +91,10 @@ subprocess.run(['node','build_comparison.cjs'],check=True)
 copyfile(web/'guide.html',dest/'guide.html')
 for script in ['check_waves.cjs','build_waves.cjs','build_stress.cjs','check_lab.mjs']:
  subprocess.run(['node',script],check=True)
+
+# Keep the shareable tour independent of the owner-only simulator.
+from shutil import copytree
+tour = dest / 'tour'
+copytree(Path(__file__).resolve().parents[2] / 'judges' / 'public', tour, dirs_exist_ok=True)
+page = tour / 'index.html'
+page.write_text(page.read_text(encoding='utf-8').replace('</header>', '<a href="../">Simulator</a><a href="../guide.html">Full guide</a></header>'), encoding='utf-8')
