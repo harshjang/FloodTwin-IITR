@@ -62,3 +62,17 @@ Large, licensed, confidential, or source-restricted datasets must not be committ
 ## Ownership and licensing
 
 The repository is public, but no open-source licence is included. Public visibility does not grant permission to reuse, redistribute, or relicense the code; absent a licence, default copyright applies. Project ownership, institutional permissions, third-party data terms, and publication rights must be confirmed before additional material is added. See [`docs/IP_AND_LICENSE.md`](docs/IP_AND_LICENSE.md).
+
+## My implementation proposal: Road exposure under flood scenarios
+
+### Problem
+A flood map shows the area covered by a scenario, but a person looking at it still has to work out which roads are affected. A road that only touches the flood boundary should not be shown the same way as a road with most of its length inside the flooded area.
+
+### Proposed contribution
+I plan to build a map layer and a results table that show how much of each road segment overlaps a selected flood scenario. I will start with a small synthetic road network and two synthetic flood polygons. For each road, I will calculate the length inside the polygon in metres and divide it by the total road length to get the percentage exposed. For example, if 40 metres of a 100-metre road fall inside the polygon, the table will report 40 m and 40% exposure. Roads that only touch the boundary at one point will be marked separately and counted as 0 m of overlap.
+
+### Implementation and validation
+I will first test the overlap calculation on a simple map with known distances: one road fully outside the polygon, one partly inside, one fully inside, and one touching only at the corner. I will compare the output against values calculated by hand. Once those tests pass, I will connect the calculation to the map and verify that both the road highlights and the table update when the scenario changes.
+
+### Expected demo and limitations
+The demo will switch between two flood scenarios and show which roads have newly become exposed and how their overlap lengths change. The results can help someone decide where to inspect first, but they do not confirm flooding, road closures, or safe travel. The first version will use clearly labelled synthetic data. Real road and flood datasets can be added later if the maintainers approve them.
