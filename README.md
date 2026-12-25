@@ -98,3 +98,26 @@ Once my personal branch is created, work will be delivered in small, reviewable 
 2. **Core Solver & Verification Tests:** Decoupled 2D diffusive-wave engine, parameter manifests, 5-term mass-balance audit, and automated test suite (`flood-modelling/`, `hydrology/`, `tests/`).
 3. **Optimization & Sensitivity Module:** Budget-constrained drain optimizer with `±50%` capacity sensitivity runs (`flood-modelling/`).
 4. **3D Scenario Interface:** Smooth threshold-ramped water rendering, flooded road ribbons, synchronized Baseline vs. With-Drains toggle, and Audit & Limits drawers (`frontend/`, `docs/`).
+
+## Initial Proposal:- MAC Zone 3D Flood Twin (`@gautamk-arch`)
+
+**Study Area, Flood Scope & Goal**
+This proposal focuses on monsoon waterlogging around the Multi Activity Centre (MAC) block at IIT Roorkee—covering MAC, the adjacent Aroma/Amul complex, the connecting internal road stretch, and the lower lawn area to the south (`29.8632°–29.8650° N`, `77.8940°–77.8962° E`). The goal is to build an interactive, browser-based 3D visualization in React and Three.js that shows flood extent and relative water depth across different rainfall scenarios. It is designed as a simple decision-support tool where users can explore where water naturally pools and compare how budget-limited drainage interventions reduce waterlogging.
+
+**Data Sources & Workflow Separation**
+- **Map Data:** Building footprints, internal roads, and lawn/park areas will be exported from OpenStreetMap via Overpass Turbo as GeoJSON and projected onto a local meter-scale grid centered on MAC.
+- **Provenance & Clean Separation:** Following the repository's working principles, raw exports will stay out of Git; only dataset manifests, the Overpass query, export dates, and repeatable processing scripts will be tracked. Geospatial preprocessing, simulation configuration/logic, and the 3D frontend will be kept in separate modules so each layer remains easy to inspect and update.
+
+**Terrain & Modelling Approach**
+- **Terrain Assumptions:** Public satellite elevation datasets are too coarse to capture curb heights, raised roads, and small depressions within a single campus block. Instead, the prototype will use a regular 2D grid with relative elevation offsets reflecting the MAC layout: impermeable building footprints, slightly raised road surfaces, and lower pockets along the adjacent lawn and roadsides where water tends to collect.
+- **Runoff Simulation:** Rather than full shallow-water equations, the model will use a straightforward grid-based runoff approach. At each simulation step, uniform rainfall is added across the zone, water flows downhill from higher neighboring cells to lower ones (routing around buildings), grass areas absorb a small amount of water through infiltration, and user-placed drainage nodes remove water at a faster rate within a simulated budget.
+
+**Verification & Validation Plan**
+- **Geospatial Alignment:** Cross-check the extruded MAC buildings, road widths, and lawn boundaries in the 3D scene against OpenStreetMap and satellite imagery to confirm that the local projection and scale are accurate.
+- **Simulation Sanity Checks:** Run baseline tests with no drainage to verify that total water volume is conserved across the grid and that water consistently settles in the low-lying pockets rather than on raised roads. Then compare identical rainfall scenarios with and without placed drains to confirm a clear, measurable drop in local water depth and flooded area.
+- **Empirical Context:** Where independent campus waterlogging observations become available, simulated pooling zones will be compared against them. Until then, all outputs will be explicitly presented as modelled scenarios rather than validated predictions.
+
+**Limitations & Responsible Framing**
+- **Decision Support Only:** Simulated flood extents and depths are exploratory approximations based on relative elevation offsets, not survey-calibrated measurements or official flood warnings.
+- **Simplified Drainage & Hydrology:** Existing underground stormwater pipes and culverts are not mapped in OpenStreetMap and are approximated as point drainage sinks. Factors like soil saturation, evaporation, and fast-moving flow momentum are out of scope.
+- **Isolated Zone:** The model is bounded to the MAC block and does not account for external surface runoff flowing in from neighboring campus areas.
