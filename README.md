@@ -98,3 +98,117 @@ Once my personal branch is created, work will be delivered in small, reviewable 
 2. **Core Solver & Verification Tests:** Decoupled 2D diffusive-wave engine, parameter manifests, 5-term mass-balance audit, and automated test suite (`flood-modelling/`, `hydrology/`, `tests/`).
 3. **Optimization & Sensitivity Module:** Budget-constrained drain optimizer with `±50%` capacity sensitivity runs (`flood-modelling/`).
 4. **3D Scenario Interface:** Smooth threshold-ramped water rendering, flooded road ribbons, synchronized Baseline vs. With-Drains toggle, and Audit & Limits drawers (`frontend/`, `docs/`).
+
+
+
+---
+
+## Implementation Proposal — Campus Waterlogging and Road Accessibility Analysis
+
+**Contributor:** Devesh Yadav  
+**GitHub:** @devesh-iitr
+
+### 1. Problem Statement
+
+During heavy rainfall, water accumulation on campus roads can
+affect the movement of students and other campus users.
+
+My proposed contribution focuses on understanding how local
+terrain, rainfall intensity and drainage capacity influence
+waterlogging and how these conditions affect connectivity
+between different locations within a selected campus zone.
+
+### 2. Proposed Approach
+
+I plan to develop an interactive browser-based 3D simulation
+of a selected IIT Roorkee campus area.
+
+The implementation will consist of the following components:
+
+- Processing building footprints and road geometry from
+  OpenStreetMap.
+- Creating a 3D representation of buildings, roads and terrain.
+- Dividing the terrain into a computational grid.
+- Simulating rainfall accumulation and water redistribution
+  between neighbouring cells.
+- Visualizing water depth and affected road segments.
+- Comparing drainage improvement scenarios under a simulated
+  financial budget.
+
+The initial study area proposed is Rajendra Bhawan and its
+surrounding roads, subject to data availability and project
+scope confirmation.
+
+### 3. Proposed Contribution — Accessibility Analysis
+
+I intend to represent the campus road network as a weighted
+graph, where intersections are nodes and road segments are
+edges.
+
+Simulated water depth will be used to modify road traversal
+costs according to documented assumptions.
+
+Dijkstra's shortest path algorithm will be used to compare
+routes under normal and simulated waterlogging conditions.
+
+The analysis will investigate:
+
+- Percentage of affected road length.
+- Changes in route availability.
+- Additional travel distance due to waterlogging.
+- Simulated recovery time after rainfall stops.
+- Effect of drainage improvements on road connectivity.
+
+### 4. Tools and Data Requirements
+
+- JavaScript, React and Three.js for interactive visualization.
+- OpenStreetMap and GeoJSON for campus geometry.
+- Approved elevation data for terrain representation.
+- Python for geospatial preprocessing where required.
+- Git and GitHub for version control.
+
+Data sources, coordinate systems, units, processing methods
+and limitations will be documented.
+
+Synthetic terrain and rainfall scenarios may be used for
+initial verification and will be explicitly identified.
+
+### 5. Implementation Plan
+
+1. Prepare campus geometry and terrain data.
+2. Develop the interactive 3D campus environment.
+3. Implement and test the grid-based water simulation.
+4. Introduce configurable drainage interventions.
+5. Integrate road accessibility analysis.
+6. Develop the dashboard and scenario comparison interface.
+7. Complete testing, documentation and demonstration.
+
+### 6. Verification and Validation
+
+The simulation will be tested using controlled scenarios,
+including flat surfaces, inclined terrain, depressions,
+zero rainfall and varying drainage capacities.
+
+Water balance checks will be performed to investigate
+numerical consistency.
+
+The routing algorithm will be tested using small graphs
+with known shortest paths and disconnected road segments.
+
+Where suitable observations are available, simulated
+waterlogging patterns will be compared with observed
+conditions.
+
+### 7. Expected Outcomes
+
+- Interactive 3D visualization of a selected campus zone.
+- Adjustable rainfall intensity and duration.
+- Dynamic waterlogging visualization.
+- Drainage scenario comparison.
+- Road accessibility and connectivity analysis.
+- Documented simulation assumptions and test results.
+
+The proposed system is intended for exploratory analysis
+and educational demonstration. Its outputs will not be
+presented as validated flood forecasts or official
+navigation recommendations.
