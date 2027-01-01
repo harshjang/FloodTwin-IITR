@@ -1,0 +1,31 @@
+name: Frontend verification
+
+on:
+  push:
+    branches: ['aarti773/flood-playback']
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+  pull_request:
+    branches: ['aarti773']
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm test
+      - name: Build and test the production viewer in Edge
+        run: npm run test:browser
