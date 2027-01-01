@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0",
+  "case_id": "single_cell_closed",
+  "description": "Analytically checkable synthetic verification fixture",
+  "source_kind": "synthetic",
+  "grid": {
+    "grid_id": "single_cell_closed_grid",
+    "rows": 1,
+    "cols": 1,
+    "crs": {
+      "kind": "local_metric",
+      "identifier": "synthetic-local-grid",
+      "horizontal_unit": "m",
+      "axis_order": "xy"
+    },
+    "affine": {
+      "origin_x_m": 0.0,
+      "origin_y_m": 0.0,
+      "col_dx_m": 2.0,
+      "col_dy_m": 0.0,
+      "row_dx_m": 0.0,
+      "row_dy_m": -2.0
+    },
+    "vertical_datum": "synthetic zero reference",
+    "active_mask": [
+      true
+    ],
+    "elevation_m": [
+      0.0
+    ],
+    "land_cover": [
+      "synthetic_ground"
+    ],
+    "permeable_fraction": [
+      1.0
+    ],
+    "drain_eligible_mask": [
+      true
+    ],
+    "evaluation_fraction": [
+      1.0
+    ],
+    "source_reference": "single_cell_closed"
+  },
+  "scenario": {
+    "scenario_id": "single_cell_closed_event",
+    "duration_ms": 10000,
+    "initial_depth_m": [
+      0.0
+    ],
+    "rainfall": {
+      "mode": "uniform",
+      "intervals": [
+        {
+          "start_ms": 0,
+          "end_ms": 10000,
+          "rate_m_per_s": 0.001
+        }
+      ]
+    },
+    "infiltration": {
+      "mode": "constant_capacity_by_cover",
+      "capacity_m_per_s_by_cover": {
+        "synthetic_ground": 0.00025
+      },
+      "multiplier": 1.0
+    },
+    "boundary": {
+      "mode": "closed",
+      "outlets": []
+    },
+    "flood_threshold_m": 0.002,
+    "numerics": {
+      "max_step_ms": 5000,
+      "report_times_ms": [
+        0,
+        5000,
+        10000
+      ],
+      "mass_abs_tol_m3": 1e-09,
+      "mass_rel_tol": 1e-10,
+      "depth_abs_tol_m": 1e-12,
+      "precision": "float64",
+      "deterministic": true
+    }
+  },
+  "catalog": {
+    "catalog_id": "single_cell_closed_catalog",
+    "existing": [],
+    "candidates": [
+      {
+        "drain_id": "A",
+        "label": "Illustrative sink A",
+        "behavior": "external_capacity_sink",
+        "capacity_m3_per_s": 0.001,
+        "footprint": [
+          {
+            "cell_index": 0,
+            "weight": 1
+          }
+        ],
+        "cost_paise": 10000,
+        "conflicts_with": [],
+        "assumption_notes": [
+          "Illustrative external sink."
+        ]
+      }
+    ],
+    "cost_basis": "Illustrative synthetic integer paise",
+    "capacity_basis": "Illustrative assumed external discharge in m3/s",
+    "illustrative": true
+  },
+  "solver": {
+    "solver_id": "synthetic_storage_v1",
+    "model_family": "Synthetic discrete storage and prescribed transfer",
+    "model_version": "1.0.0",
+    "parameters": {
+      "transfers": [],
+      "outlet_rate_per_s": {}
+    },
+    "parameter_assumptions": [
+      "Prescribed synthetic transfer; roughness not applicable."
+    ]
+  },
+  "optimization": {
+    "budget_paise": 10000,
+    "objective": "integrated_excess_volume",
+    "search_mode": "auto",
+    "max_evaluations": 4096,
+    "objective_quantum_m3_s": 1e-09,
+    "enable_local_refinement": true
+  },
+  "sensitivity": {
+    "capacity_multipliers": [
+      0.5,
+      1.0,
+      1.5
+    ],
+    "reoptimize": false,
+    "apply_to": "selected_candidates"
+  },
+  "assumptions": [
+    "All geometry, forcing, capacities, and costs are synthetic or illustrative."
+  ],
+  "uncertainty_notes": [
+    "Uncalibrated software verification fixture; no observations.",
+    "Not a calibrated campus flood prediction or official flood warning."
+  ]
+}
